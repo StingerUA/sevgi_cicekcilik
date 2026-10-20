@@ -1,4 +1,4 @@
-import {useState,type FormEvent} from 'react';
+import {useEffect,useState,type FormEvent} from 'react';
 import {useStore} from '../lib/store';
 
 function GoogleIcon(){
@@ -14,6 +14,7 @@ export default function AuthPanel({onDone=()=>{}}:{onDone?:()=>void}){
  const {live,store,setStore}=useStore();
  const [mode,setMode]=useState<'login'|'register'|'forgot'|'password'>(new URLSearchParams(window.location.search).has('reset')?'password':'login');
  const [busy,setBusy]=useState(false),[googleBusy,setGoogleBusy]=useState(false),[message,setMessage]=useState('');
+ useEffect(()=>{const restore=(event:PageTransitionEvent)=>{if(event.persisted){setGoogleBusy(false);setBusy(false);}};window.addEventListener('pageshow',restore);return()=>window.removeEventListener('pageshow',restore);},[]);
  if(!live)return null;
  const signed=!!live.user&&mode!=='password';
  const pending=busy||googleBusy;
