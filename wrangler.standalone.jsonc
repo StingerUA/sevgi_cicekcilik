@@ -12,6 +12,12 @@
       "/media/*"
     ]
   },
+  "r2_buckets": [
+    {
+      "binding": "GOOBY_MEDIA",
+      "bucket_name": "gooby-media"
+    }
+  ],
   "triggers": {
     "crons": [
       "*/5 * * * *"
