@@ -23,3 +23,14 @@ footer{background:var(--soft);border-top:1px solid var(--line)}.footer-inner{wid
 .product-visual img[src$="cheese.jpg"],.category-card img[src$="cheese.jpg"]{object-position:50% 55%}.product-visual img[src$="olives.jpg"],.category-card img[src$="olives.jpg"]{object-position:50% 61%}.product-visual img[src$="honey.jpg"],.category-card img[src$="honey.jpg"]{object-position:62% 64%}.product-visual img[src$="yogurt.jpg"]{object-position:50% 52%}.product-visual img[src$="olive-oil.jpg"]{object-position:50% 74%}.mobile-address{display:none}@media(max-width:760px){.mobile-address{display:flex;align-items:center;gap:7px;width:100%;padding:10px 4%;border-top:1px solid var(--line);background:var(--pale);font-size:10px;color:var(--green);text-align:left}.mobile-address svg:last-child{margin-left:auto}}
 .outline{outline:none}
 .standalone-gate{max-width:520px;margin:8vh auto;padding:28px;background:var(--surface,#fff);border-radius:20px}.connection-status{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:14px 20px;background:#123e2a;color:#fff;z-index:200;border-radius:14px}.connection-status button{color:inherit;text-decoration:underline;margin-left:10px}.auth-panel{padding:12px 0}.payment-controls{padding:12px 0;display:flex;gap:12px;flex-wrap:wrap}
+
+/* The Google button is shared by customer and staff sign-in forms. */
+.google-auth-section{display:flex;flex-direction:column;gap:12px}
+.google-auth-button{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:44px;padding:12px 16px;border:1px solid #747775;border-radius:8px;background:#fff;color:#1f1f1f;font-size:14px;font-weight:500;line-height:20px}
+.google-auth-button svg{flex:0 0 20px}
+.google-auth-button:hover:not(:disabled){background:#f2f2f2}
+.google-auth-button:focus-visible{outline:3px solid #4285f4;outline-offset:3px}
+.google-auth-button:disabled{opacity:.65;cursor:wait}
+.auth-panel .google-auth-hint{font-size:12px;line-height:1.5;color:var(--muted);text-align:center;margin:0}
+.auth-divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px}
+.auth-divider span{height:1px;background:var(--line);flex:1}
