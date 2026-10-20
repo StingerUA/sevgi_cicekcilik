@@ -3,7 +3,11 @@ export class HttpError extends Error{constructor(public status:number,message:st
 export function configured(env:Env){return !!(env.SUPABASE_URL&&/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(env.SUPABASE_URL)&&!env.SUPABASE_URL.includes('qfohfbuwnpjcbhmyosaf')&&env.SUPABASE_ANON_KEY&&env.SUPABASE_SERVICE_ROLE_KEY&&env.APP_ORIGIN&&/^https:\/\/[^/]+$/.test(env.APP_ORIGIN));}
 export function requireConfig(env:Env){if(!configured(env))throw new HttpError(503,'Mağaza bağlantıları henüz tamamlanmadı.');}
 export async function rpc<T=unknown>(env:Env,name:string,args:Record<string,unknown>={}):Promise<T>{
- requireConfig(env);const response=await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${name}`,{method:'POST',headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY!,Authorization:`Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(15000)});
+ requireConfig(env);
+ const key=env.SUPABASE_SERVICE_ROLE_KEY!;
+ const headers:Record<string,string>={apikey:key,'Content-Type':'application/json'};
+ if(!key.startsWith('sb_secret_'))headers.Authorization=`Bearer ${key}`;
+ const response=await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${name}`,{method:'POST',headers,body:JSON.stringify(args),signal:AbortSignal.timeout(15000)});
  if(!response.ok){
   const e=await response.json().catch(()=>({})) as {code?:string;message?:string};
   console.error('gooby_supabase_rpc_failed',{function:name,status:response.status,code:typeof e.code==='string'?e.code.slice(0,30):'unknown'});
