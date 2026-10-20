@@ -26,5 +26,9 @@
   "observability": {
     "enabled": false
   },
-  "keep_vars": true
+  "keep_vars": true,
+  "vars": {
+    "PAYMENT_MODE": "disabled",
+    "SALES_ENABLED": "false"
+  }
 }

@@ -8,9 +8,9 @@ Turkish grocery storefront and staff dashboard with a standalone Cloudflare Work
 - [Kurulum rehberi — Türkçe](docs/DEPLOY_TR.md)
 - [Payment and operations acceptance](docs/OPERATIONS.md)
 - [Environment variable names](env.standalone.example)
-- [Database migration](supabase/migrations/20261020153246_gooby_commerce.sql)
+- [Database migration](supabase/migrations/20261020181928_gooby_commerce.sql)
 
-**Current release (20 October 2026):** the dedicated Gooby Supabase project is active and the commerce migration has been applied; R2 bucket `gooby-media` and its Worker binding are configured. GitHub checks pass. The `gooby-market` Cloudflare Worker is not yet deployed; its secret settings, owner registration, Supabase Auth URLs, and iyzico sandbox acceptance remain pending. Live sales remain disabled.
+**Current release (20 October 2026):** GitHub Actions has successfully deployed `gooby-market` with the `GOOBY_MEDIA` R2 binding. The active Gooby Supabase project is `gooby-eu` (`zjbhktwyjkataxgtsvta`), Ireland (`eu-west-1`); its commerce migration has been applied. The former Sydney project is paused. Cloudflare runtime secrets are present, but encrypted values cannot be independently verified. Owner account, Auth redirect URLs/SMTP, and iyzico sandbox acceptance remain pending. Live sales remain disabled.
 
 ## Architecture
 
