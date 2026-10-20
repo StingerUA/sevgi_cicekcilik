@@ -1,0 +1,61 @@
+import {z} from 'zod';
+import {commands,checkout,type Env,type PaymentRecord} from './contracts';
+import {rpc,authenticate,json,readJSON,readBytes,configured,requireConfig,HttpError,sameOrigin} from './db';
+import {initialize,reconcile,verifyWebhook,requirePayments} from './iyzico';
+const cache=()=> (caches as CacheStorage&{default:Cache}).default;
+async function handle(request:Request,env:Env,ctx:ExecutionContext){
+ const url=new URL(request.url),path=url.pathname;
+ if(path==='/api/config'&&request.method==='GET')return json({configured:configured(env),supabaseUrl:env.SUPABASE_URL||'',supabaseKey:env.SUPABASE_ANON_KEY||'',paymentMode:env.PAYMENT_MODE||'disabled',salesEnabled:env.SALES_ENABLED==='true',termsUrl:env.TERMS_URL||'',privacyUrl:env.PRIVACY_URL||'',merchantName:env.MERCHANT_NAME||''});
+ if(path==='/api/health'&&request.method==='GET')return json({status:configured(env)?'configured':'setup_required'},configured(env)?200:503);
+ if(path==='/api/catalog'&&request.method==='GET'){
+  requireConfig(env);const key=new Request(url.origin+'/api/catalog');const cached=await cache().match(key);if(cached)return cached;
+  const state=await rpc(env,'gooby_snapshot',{p_user:null,p_admin:false});const response=Response.json(state,{headers:{'Cache-Control':'public,max-age=30','X-Content-Type-Options':'nosniff'}});ctx.waitUntil(cache().put(key,response.clone()));return response;
+ }
+ if(path==='/api/me'&&request.method==='GET'){const user=await authenticate(request,env);const state=await rpc<Record<string,unknown>>(env,'gooby_snapshot',{p_user:user.id,p_admin:url.searchParams.get('scope')==='admin'});return json({...state,user});}
+ if(path==='/api/orders'&&request.method==='GET'){
+  const user=await authenticate(request,env);const before=z.string().datetime({offset:true}).parse(url.searchParams.get('before')),id=z.string().uuid().parse(url.searchParams.get('id'));
+  return json(await rpc(env,'gooby_orders',{p_user:user.id,p_admin:url.searchParams.get('scope')==='admin',p_before:before,p_id:id}));
+ }
+ if(/^\/api\/orders\/[a-f0-9-]+\/payment$/.test(path)&&request.method==='GET'){
+  const user=await authenticate(request,env),orderId=z.string().uuid().parse(path.split('/')[3]);
+  const snapshot=await rpc<{orders:PaymentRecord['order'][]}>(env,'gooby_snapshot',{p_user:user.id,p_admin:false});
+  const order=snapshot.orders.find(o=>o.id===orderId);if(!order)throw new HttpError(404,'Sipariş bulunamadı.');
+  const record=await rpc<PaymentRecord|null>(env,'gooby_order_payment',{p_order:orderId});if(!record)throw new HttpError(404,'Ödeme bulunamadı.');
+  try{await reconcile(env,record);}catch{/* Preserve stored state and allow a safe retry. */}
+  const refreshed=await rpc<PaymentRecord>(env,'gooby_order_payment',{p_order:orderId});return json({paymentStatus:refreshed.order.paymentStatus,url:refreshed.order.paymentStatus==='pending'&&Date.parse(refreshed.order.expiresAt)>Date.now()?refreshed.payment.checkout_url:null});
+ }
+ if(path==='/api/command'&&request.method==='POST'){
+  sameOrigin(request,env);const user=await authenticate(request,env);const body=z.object({action:z.enum(Object.keys(commands) as [keyof typeof commands,...(keyof typeof commands)[]]),data:z.unknown()}).strict().parse(await readJSON(request));const data=commands[body.action].parse(body.data);
+  await rpc(env,'gooby_command',{p_user:user.id,p_action:body.action,p_data:data});if(/^(product|campaign|delivery)\./.test(body.action))ctx.waitUntil(cache().delete(new Request(url.origin+'/api/catalog')));return json({ok:true});
+ }
+ if(path==='/api/checkout'&&request.method==='POST'){
+  sameOrigin(request,env);const user=await authenticate(request,env);requirePayments(env);const input=checkout.parse(await readJSON(request));
+  // Identity is required by the provider, sent directly and never stored/logged.
+  const {key,identityNumber,consent,...data}=input;
+  const reserved=await rpc<{created:boolean;order:PaymentRecord['order'];checkoutUrl?:string}>(env,'gooby_reserve',{p_user:user.id,p_key:key,p_data:data,p_test:env.PAYMENT_MODE==='sandbox'});
+  if(!reserved.created){if(reserved.order.paymentStatus!=='pending')return json({orderId:reserved.order.id,paymentStatus:reserved.order.paymentStatus});if(reserved.checkoutUrl)return json({orderId:reserved.order.id,url:reserved.checkoutUrl});throw new HttpError(409,'Ödeme başlatılıyor. Yeni sipariş açmadan siparişlerinizi kontrol edin.');}
+  const paymentUrl=await initialize(env,reserved.order,user,identityNumber,request.headers.get('CF-Connecting-IP')||'');return json({orderId:reserved.order.id,url:paymentUrl});
+ }
+ if(path==='/api/payments/callback'&&request.method==='POST'){
+  requireConfig(env);const raw=new TextDecoder().decode(await readBytes(request,8192));const token=z.string().min(8).max(500).parse(new URLSearchParams(raw).get('token'));const orderId=z.string().uuid().parse(url.searchParams.get('order'));
+  const record=await rpc<PaymentRecord|null>(env,'gooby_payment_lookup',{p_token:token,p_order:orderId});if(!record||record.order.id!==orderId)throw new HttpError(404,'Ödeme bulunamadı.');await reconcile(env,record,token);
+  return Response.redirect(`${env.APP_ORIGIN}/?payment=${orderId}#orders`,303);
+ }
+ if(path==='/api/payments/webhook'&&request.method==='POST'){
+  requireConfig(env);const body=await readJSON(request,16384);if(!env.IYZICO_SECRET_KEY||!await verifyWebhook(env.IYZICO_SECRET_KEY,body,request.headers.get('X-IYZ-SIGNATURE-V3')||''))throw new HttpError(401,'Geçersiz imza.');
+  const record=await rpc<PaymentRecord|null>(env,'gooby_payment_lookup',{p_token:body.token,p_order:body.paymentConversationId});if(!record)throw new HttpError(404,'Ödeme bulunamadı.');await reconcile(env,record,body.token);return json({ok:true});
+ }
+ if(path==='/api/media'&&request.method==='POST'){
+  sameOrigin(request,env);const user=await authenticate(request,env);const state=await rpc<{role:string}>(env,'gooby_snapshot',{p_user:user.id,p_admin:true});if(!['owner','manager','catalog'].includes(state.role))throw new HttpError(403,'Ürün yetkisi gerekiyor.');if(!env.GOOBY_MEDIA)throw new HttpError(503,'Görsel deposu henüz bağlanmadı.');
+  const mime=request.headers.get('Content-Type')||'',length=Number(request.headers.get('Content-Length')||0);if(!['image/jpeg','image/png','image/webp'].includes(mime)||length>3*1024*1024)throw new HttpError(400,'JPG, PNG veya WebP · en fazla 3 MB.');const buffer=await readBytes(request,3*1024*1024);if(buffer.byteLength>3*1024*1024||buffer.byteLength<12)throw new HttpError(413,'Geçersiz görsel boyutu.');const bytes=new Uint8Array(buffer);const valid=mime==='image/jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:mime==='image/png'?bytes.slice(0,8).join(',')==='137,80,78,71,13,10,26,10':new TextDecoder().decode(bytes.slice(0,4))==='RIFF'&&new TextDecoder().decode(bytes.slice(8,12))==='WEBP';if(!valid)throw new HttpError(400,'Dosya içeriği görsel türüyle eşleşmiyor.');const key=crypto.randomUUID()+'.'+({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[mime]);await env.GOOBY_MEDIA.put(key,buffer,{httpMetadata:{contentType:mime,cacheControl:'public,max-age=31536000,immutable'}});return json({url:'/media/'+key});
+ }
+ if(path.startsWith('/media/')&&request.method==='GET'){
+  const key=path.slice(7);if(!/^[a-zA-Z0-9_-]+\.(jpg|png|webp)$/.test(key)||!env.GOOBY_MEDIA)return new Response('Not found',{status:404});const cached=await cache().match(request);if(cached)return cached;const obj=await env.GOOBY_MEDIA.get(key);if(!obj)return new Response('Not found',{status:404});const headers=new Headers();obj.writeHttpMetadata(headers);headers.set('ETag',obj.httpEtag);headers.set('X-Content-Type-Options','nosniff');const response=new Response(obj.body,{headers});ctx.waitUntil(cache().put(request,response.clone()));return response;
+ }
+ if(path.startsWith('/api/'))return json({error:'Bulunamadı.'},404);
+ const response=await env.ASSETS.fetch(request);const headers=new Headers(response.headers);headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','strict-origin-when-cross-origin');headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=(self)');headers.set('Content-Security-Policy',`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.tile.openstreetmap.org; connect-src 'self' ${env.SUPABASE_URL||''}; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`);return new Response(response.body,{status:response.status,headers});
+}
+export default {
+ async fetch(request:Request,env:Env,ctx:ExecutionContext){try{return await handle(request,env,ctx);}catch(e){if(e instanceof z.ZodError)return json({error:'Bilgilerinizi kontrol edin.',details:e.issues.map(x=>({field:x.path.join('.'),message:x.message}))},400);if(e instanceof HttpError)return json({error:e.message},e.status);console.error('gooby_request_failed',{path:new URL(request.url).pathname,error:e instanceof Error?e.name:'UnknownError'});return json({error:'İşlem tamamlanamadı. Sipariş durumunuzu kontrol edin ve tekrar deneyin.'},503);}},
+ async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){if(!configured(env))return;ctx.waitUntil((async()=>{const records=await rpc<PaymentRecord[]>(env,'gooby_pending_payments');for(const record of records){try{await reconcile(env,record);await rpc(env,'gooby_payment',{p_action:'expire',p_data:{orderId:record.order.id}});}catch{console.error('gooby_reconciliation_pending',{orderId:record.order.id});}finally{await rpc(env,'gooby_payment',{p_action:'touch',p_data:{orderId:record.order.id}});}}})());}
+};
