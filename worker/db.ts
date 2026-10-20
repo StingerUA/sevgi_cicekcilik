@@ -4,7 +4,14 @@ export function configured(env:Env){return !!(env.SUPABASE_URL&&/^https:\/\/[a-z
 export function requireConfig(env:Env){if(!configured(env))throw new HttpError(503,'Mağaza bağlantıları henüz tamamlanmadı.');}
 export async function rpc<T=unknown>(env:Env,name:string,args:Record<string,unknown>={}):Promise<T>{
  requireConfig(env);const response=await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${name}`,{method:'POST',headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY!,Authorization:`Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(15000)});
- if(!response.ok){const e=await response.json().catch(()=>({})) as {code?:string;message?:string};if(e.code==='P0001')throw new HttpError(409,e.message||'İşlem tamamlanamadı.');throw new HttpError(503,'Veri hizmeti yanıt vermedi. Lütfen tekrar deneyin.');}
+ if(!response.ok){
+  const e=await response.json().catch(()=>({})) as {code?:string;message?:string};
+  console.error('gooby_supabase_rpc_failed',{function:name,status:response.status,code:typeof e.code==='string'?e.code.slice(0,30):'unknown'});
+  if(e.code==='P0001')throw new HttpError(409,e.message||'İşlem tamamlanamadı.');
+  if(response.status===401||response.status===403)throw new HttpError(503,'Supabase erişim anahtarlarını kontrol edin.');
+  if(response.status===404)throw new HttpError(503,'Supabase Gooby veritabanı işlevlerini kontrol edin.');
+  throw new HttpError(503,'Veri hizmeti yanıt vermedi. Lütfen tekrar deneyin.');
+ }
  const raw=await response.text();return (raw?JSON.parse(raw):null) as T;
 }
 export async function authenticate(request:Request,env:Env):Promise<{id:string;email:string}>{

@@ -18,3 +18,36 @@ test('buyer storefront never exposes an administrative entry or management-panel
  assert.doesNotMatch(shop,/\bYönetim paneli\b|\byönetim paneli\b/i);
  assert.doesNotMatch(shop,/<Link\b/);
 });
+
+import {pathToFileURL} from 'node:url';
+import {join} from 'node:path';
+
+test('Worker overrides asset CSP with a policy that loads real OpenStreetMap tiles',async()=>{
+ const base=process.env.GOOBY_TEST_BUNDLE_DIR;
+ assert.ok(base,'Run this test through pnpm test:backend');
+ const worker=(await import(pathToFileURL(join(base,'index.mjs')))).default;
+ const env={SUPABASE_URL:'https://project.supabase.co',ASSETS:{fetch:async()=>new Response('<html></html>',{headers:{'Content-Type':'text/html'}})}};
+ const response=await worker.fetch(new Request('https://gooby.example/'),env,{waitUntil(){}});
+ assert.equal(response.status,200);
+ const policy=response.headers.get('Content-Security-Policy')||'';
+ const sources=(policy.match(/img-src ([^;]+);/)||[])[1]?.split(/\s+/)||[];
+ assert.ok(sources.includes('https://tile.openstreetmap.org'),'The actual Worker CSP must allow the exact tile host');
+});
+
+test('Worker health checks live database connectivity, not only secret presence',async()=>{
+ const base=process.env.GOOBY_TEST_BUNDLE_DIR;
+ assert.ok(base);
+ const worker=(await import(pathToFileURL(join(base,'index.mjs')))).default;
+ const env={SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'public-test',SUPABASE_SERVICE_ROLE_KEY:'legacy-service-test',APP_ORIGIN:'https://gooby.example'};
+ const original=globalThis.fetch;
+ try{
+  globalThis.fetch=async()=>Response.json({code:'PGRST301',message:'invalid key'},{status:401});
+  const failed=await worker.fetch(new Request('https://gooby.example/api/health'),env,{waitUntil(){}});
+  assert.equal(failed.status,503);
+  assert.deepEqual((await failed.json()).database,'unavailable');
+  globalThis.fetch=async()=>Response.json({products:[],orders:[]});
+  const healthy=await worker.fetch(new Request('https://gooby.example/api/health'),env,{waitUntil(){}});
+  assert.equal(healthy.status,200);
+  assert.deepEqual((await healthy.json()).database,'connected');
+ }finally{globalThis.fetch=original;}
+});
