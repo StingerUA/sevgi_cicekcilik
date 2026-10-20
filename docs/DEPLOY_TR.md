@@ -2,6 +2,8 @@
 
 Hazırlık tarihi: 19 Ekim 2026. Kaynak depo: `StingerUA/gooby`.
 
+**20 Ekim 2026 durumu:** Ayrı Gooby Supabase projesi (`qajhbciqpltvvklqtqtj`) oluşturuldu, veritabanı göçü uygulandı; `gooby-media` R2 kovası oluşturulup Worker yapılandırmasına eklendi. Bu işlemleri tekrarlamayın. Cloudflare Worker dağıtımı, gizli değişkenler, Auth URL ayarları ve iyzico sandbox doğrulaması hâlâ gerekiyor. Gerçek satışlar kapalıdır. Mevcut Supabase bölgesi Sydney (`ap-southeast-2`).
+
 ## Hazır olan uygulama
 
 Türkçe mağaza ve yönetim paneli; e-posta ile kayıt/giriş/şifre yenileme; ortak ürün, fiyat ve stok verisi; adresler, favoriler ve tercihler; destek ve hesap silme talepleri; siparişler; personel rolleri; sunucuda doğrulanan iyzico Checkout Form akışı hazırdır. Sites ön izlemesi, tarayıcıda tutulan ayrı bir demo olarak korunur.
@@ -12,7 +14,7 @@ Eski Gooby mobil uygulamasının hesapları ve siparişleri bu sürüme otomatik
 
 Aynı Supabase kullanıcı hesabında, Free planlı ayrı **Gooby** organizasyonu ve proje oluşturun. City Guide projesini değiştirmeyin. Aktif ücretsiz proje hakkını ve güncel kotaları panelden kontrol edin. Uygunsa Frankfurt bölgesini seçin. Veritabanı şifresini parola yöneticisinde saklayın.
 
-Yeni ve boş Gooby projesinde `supabase/migrations/20261019000508_gooby_commerce.sql` dosyasını çalıştırın. CLI alternatifi:
+Yeni ve boş Gooby projesinde `supabase/migrations/20261020153246_gooby_commerce.sql` dosyasını çalıştırın. CLI alternatifi:
 
 ```sh
 pnpm exec supabase login
