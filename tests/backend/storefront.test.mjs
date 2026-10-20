@@ -51,3 +51,22 @@ test('Worker health checks live database connectivity, not only secret presence'
   assert.deepEqual((await healthy.json()).database,'connected');
  }finally{globalThis.fetch=original;}
 });
+
+test('uses apikey only with modern Supabase server keys',async()=>{
+ const base=process.env.GOOBY_TEST_BUNDLE_DIR;
+ assert.ok(base);
+ const worker=(await import(pathToFileURL(join(base,'index.mjs')))).default;
+ const env={SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_test',SUPABASE_SERVICE_ROLE_KEY:'sb_secret_example',APP_ORIGIN:'https://gooby.example'};
+ const oldFetch=globalThis.fetch,seen=[];
+ try{
+  globalThis.fetch=async(_url,options)=>{
+   const h=new Headers(options.headers);
+   seen.push({key:h.get('apikey'),authorization:h.get('Authorization')});
+   return Response.json({products:[],orders:[]});
+  };
+  assert.equal((await worker.fetch(new Request('https://gooby.example/api/health'),env,{waitUntil(){}})).status,200);
+  env.SUPABASE_SERVICE_ROLE_KEY='legacy-jwt-test';
+  assert.equal((await worker.fetch(new Request('https://gooby.example/api/health'),env,{waitUntil(){}})).status,200);
+  assert.deepEqual(seen,[{key:'sb_secret_example',authorization:null},{key:'legacy-jwt-test',authorization:'Bearer legacy-jwt-test'}]);
+ }finally{globalThis.fetch=oldFetch;}
+});
