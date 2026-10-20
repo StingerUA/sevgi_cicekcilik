@@ -49,7 +49,7 @@ Authentication → URL Configuration: Site URL = адрес Gooby в Cloudflare.
 | `APP_ORIGIN` | Точный HTTPS origin без завершающего `/`, например адрес Worker |
 | `SUPABASE_URL` | URL отдельного проекта Gooby |
 | `SUPABASE_ANON_KEY` | Публичный anon/publishable ключ Gooby; он доступен клиенту |
-| `SUPABASE_SERVICE_ROLE_KEY` | Серверный JWT `service_role` из Legacy API Keys, только Secret |
+| `SUPABASE_SERVICE_ROLE_KEY` | Серверный ключ `sb_secret_...` из нового раздела API Keys или legacy JWT `service_role`. В Cloudflare хранить только как Secret. |
 | `PAYMENT_MODE` | Сначала `disabled`, затем `sandbox`, наконец `live` |
 | `SALES_ENABLED` | `false` до завершения запуска, `true` для живых продаж |
 | `IYZICO_API_KEY` | Secret нужного окружения провайдера |
