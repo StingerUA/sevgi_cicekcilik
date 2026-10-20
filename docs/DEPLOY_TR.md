@@ -36,7 +36,7 @@ Worker Settings → Variables and Secrets:
 | `APP_ORIGIN` | Sonunda `/` olmadan tam HTTPS origin |
 | `SUPABASE_URL` | Ayrı Gooby projesinin URL'i |
 | `SUPABASE_ANON_KEY` | İstemcide de kullanılan public anon/publishable anahtar |
-| `SUPABASE_SERVICE_ROLE_KEY` | Legacy API Keys bölümündeki JWT `service_role`; yalnızca sunucuda Secret olarak saklanır |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yeni `sb_secret_...` sunucu anahtarı veya Legacy API Keys bölümündeki JWT `service_role`; yalnızca Cloudflare Secret olarak saklanır |
 | `PAYMENT_MODE` | `disabled`, ardından `sandbox`, son aşamada `live` |
 | `SALES_ENABLED` | Canlı satış açılana kadar `false` |
 | `IYZICO_API_KEY`, `IYZICO_SECRET_KEY` | Ortama uygun sağlayıcı anahtarları; Secret olarak |
