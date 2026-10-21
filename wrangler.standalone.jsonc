@@ -29,6 +29,7 @@
   "keep_vars": true,
   "vars": {
     "PAYMENT_MODE": "disabled",
-    "SALES_ENABLED": "false"
+    "SALES_ENABLED": "false",
+    "EMAIL_NOTIFICATIONS_ENABLED": "false"
   }
 }
