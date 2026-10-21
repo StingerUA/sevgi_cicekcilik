@@ -42,6 +42,21 @@ export async function sendTestEmail(env:Env,recipient:string){
   html_body:'<!doctype html><html lang="tr"><body style="font-family:Arial,sans-serif;padding:24px"><h1>Gooby</h1><h2>Test e-postası</h2><p>Bu mesaj yönetim panelinden gönderilmiştir.</p><p>Otomatik sipariş ve pazarlama bildirimleri etkinleştirilmedi.</p></body></html>'
  });
 }
+export type DemoEmailKind='order_received'|'payment_confirmed'|'campaign';
+export function renderDemoEmail(kind:DemoEmailKind){
+ const values={
+  order_received:{subject:'Örnek sipariş oluşturuldu',heading:'Siparişiniz alındı',message:'GOOBY-ORNEK-1001 numaralı örnek sipariş kaydedildi. Sepet: Aydın köy peyniri × 2, zeytin × 1. Örnek toplam: 459,00 TL. Ödeme bekleniyor.'},
+  payment_confirmed:{subject:'Örnek ödeme bildirimi',heading:'Ödemeniz onaylandı (DEMO)',message:'GOOBY-ORNEK-1001 numaralı sipariş için 459,00 TL tutarında örnek ödeme onayı gösterilmektedir. Gerçek bir ödeme veya tahsilat yapılmadı.'},
+  campaign:{subject:'Örnek Gooby kampanyası',heading:'Ege lezzetlerinde örnek fırsat',message:'Gooby tanıtım örneği: Peynir ve zeytinlerde DEMO indirim kampanyası! Bu bir promosyon ön izlemesidir; geçerli bir teklif veya indirim kodu değildir.'}
+ } as const;
+ const c=values[kind];if(!c)throw new Error('Invalid demo email kind');
+ const warning='DEMO / TANITIM AMAÇLIDIR — GERÇEK SİPARİŞ VEYA ÖDEME YOKTUR.';
+ const html_body=`<!doctype html><html lang="tr"><body style="font-family:Arial,sans-serif;color:#203729;background:#eff4ed;padding:30px"><div style="max-width:600px;margin:auto;padding:28px;background:white;border-radius:16px"><h1 style="color:#087d40">Gooby</h1><p style="background:#fff1b9;color:#6c4200;padding:14px;border:2px solid #bd8900;font-weight:bold">${warning}</p><h2>${escape(c.heading)}</h2><p>${escape(c.message)}</p><hr><p style="font-size:13px">Bu ileti yalnızca sunum ve test içindir. Gerçek sipariş, tahsilat veya kampanya oluşturmaz.</p></div></body></html>`;
+ return {subject:'[DEMO] Gooby | '+c.subject,text_body:warning+'\n\n'+c.heading+'\n'+c.message+'\n\nBu ileti yalnızca sunum içindir.',html_body};
+}
+export async function sendDemoEmail(env:Env,recipient:string,kind:DemoEmailKind){
+ return smtpSend(env,recipient,renderDemoEmail(kind));
+}
 export async function sendTransactionalMail(env:Env,job:MailJob){
  if(!transactionalMailEnabled(env))throw new Error('Gooby mail delivery is disabled');
  return smtpSend(env,job.recipient,renderOrderEmail(job,env.APP_ORIGIN!));
