@@ -2,11 +2,11 @@ import {z} from 'zod';
 import {commands,checkout,type Env,type PaymentRecord} from './contracts';
 import {rpc,authenticate,json,readJSON,readBytes,configured,requireConfig,HttpError,sameOrigin} from './db';
 import {initialize,reconcile,verifyWebhook,requirePayments} from './iyzico';
-import {drainTransactionalMail} from './mailer';
+import {drainTransactionalMail,mailTestReady,sendTestEmail} from './mailer';
 const cache=()=> (caches as CacheStorage&{default:Cache}).default;
 async function handle(request:Request,env:Env,ctx:ExecutionContext){
  const url=new URL(request.url),path=url.pathname;
- if(path==='/api/config'&&request.method==='GET')return json({configured:configured(env),supabaseUrl:env.SUPABASE_URL||'',supabaseKey:env.SUPABASE_ANON_KEY||'',paymentMode:env.PAYMENT_MODE||'disabled',salesEnabled:env.SALES_ENABLED==='true',termsUrl:env.TERMS_URL||'',privacyUrl:env.PRIVACY_URL||'',merchantName:env.MERCHANT_NAME||'',emailNotificationsEnabled:env.EMAIL_NOTIFICATIONS_ENABLED==='true'&&!!env.SMTP2GO_API_KEY&&!!env.MAIL_FROM});
+ if(path==='/api/config'&&request.method==='GET')return json({configured:configured(env),supabaseUrl:env.SUPABASE_URL||'',supabaseKey:env.SUPABASE_ANON_KEY||'',paymentMode:env.PAYMENT_MODE||'disabled',salesEnabled:env.SALES_ENABLED==='true',termsUrl:env.TERMS_URL||'',privacyUrl:env.PRIVACY_URL||'',merchantName:env.MERCHANT_NAME||'',emailNotificationsEnabled:env.EMAIL_NOTIFICATIONS_ENABLED==='true'&&mailTestReady(env),emailTestReady:mailTestReady(env)});
  if(path==='/api/health'&&request.method==='GET'){
   if(!configured(env))return json({status:'setup_required',database:'not_configured'},503);
   try{await rpc(env,'gooby_snapshot',{p_user:null,p_admin:false});return json({status:'ok',database:'connected'});}catch(e){return json({status:'degraded',database:'unavailable',reason:e instanceof HttpError?e.message:'Veri hizmeti yanıt vermedi.'},503);}
@@ -27,6 +27,16 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
   const record=await rpc<PaymentRecord|null>(env,'gooby_order_payment',{p_order:orderId});if(!record)throw new HttpError(404,'Ödeme bulunamadı.');
   try{await reconcile(env,record);}catch{/* Preserve stored state and allow a safe retry. */}
   const refreshed=await rpc<PaymentRecord>(env,'gooby_order_payment',{p_order:orderId});return json({paymentStatus:refreshed.order.paymentStatus,url:refreshed.order.paymentStatus==='pending'&&Date.parse(refreshed.order.expiresAt)>Date.now()?refreshed.payment.checkout_url:null});
+ }
+ if(path==='/api/email/test'&&request.method==='POST'){
+  sameOrigin(request,env);
+  const user=await authenticate(request,env);
+  if(!mailTestReady(env))throw new HttpError(503,'SMTP2GO ayarları eksik.');
+  await rpc(env,'gooby_email_test_authorize',{p_user:user.id});
+  try{await sendTestEmail(env,user.email);}catch{
+   throw new HttpError(502,'Test e-postası SMTP2GO tarafından kabul edilmedi. SMTP2GO raporlarını kontrol edin.');
+  }
+  return json({ok:true,accepted:true,recipient:user.email});
  }
  if(path==='/api/command'&&request.method==='POST'){
   sameOrigin(request,env);const user=await authenticate(request,env);const body=z.object({action:z.enum(Object.keys(commands) as [keyof typeof commands,...(keyof typeof commands)[]]),data:z.unknown()}).strict().parse(await readJSON(request));const data=commands[body.action].parse(body.data);
