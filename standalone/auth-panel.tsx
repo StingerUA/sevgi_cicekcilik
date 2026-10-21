@@ -1,5 +1,6 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import {useStore} from '../lib/store';
+import LegalLinks from '../app/components/LegalLinks';
 
 function GoogleIcon(){
  return <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
@@ -78,6 +79,7 @@ export default function AuthPanel({onDone=()=>{}}:{onDone?:()=>void}){
  return <section className="form-stack auth-panel" aria-busy={pending}>
   <h2>{signed?'Profil bilgilerim':mode==='register'?'Hesap oluştur':mode==='forgot'?'Şifremi unuttum':mode==='password'?'Yeni şifre belirle':'Gooby’ye giriş yap'}</h2>
   <p>{signed?live.user!.email:canUseGoogle?'Google hesabınızla veya e-posta adresinizle giriş yapın, adreslerinize ve siparişlerinize erişin.':'Doğrulanmış e-posta hesabınızla adreslerinize ve siparişlerinize erişin.'}</p>
+  {canUseGoogle&&<LegalLinks/>}
   {canUseGoogle&&<div className="google-auth-section">
    <button type="button" className="google-auth-button" onClick={googleSignIn} disabled={pending}>
     <GoogleIcon/><span>{googleBusy?'Google’a yönlendiriliyor…':'Google ile devam et'}</span>
@@ -93,7 +95,6 @@ export default function AuthPanel({onDone=()=>{}}:{onDone?:()=>void}){
     {mode!=='password'&&<label>E-posta<input type="email" name="email" required autoComplete="email" maxLength={254}/></label>}
     {mode!=='forgot'&&<label>Şifre<input type="password" name="password" required minLength={mode==='login'?1:12} maxLength={128} autoComplete={mode==='login'?'current-password':'new-password'}/></label>}
    </>}
-   {mode==='register'&&live.config.privacyUrl&&<p><a href={live.config.privacyUrl} target="_blank" rel="noreferrer">Gizlilik ve kişisel veri bilgilendirmesi</a></p>}
    {message&&<p role="status" className="form-error">{message}</p>}
    <button className="primary full" disabled={pending}>{busy?'İşleniyor…':signed?'Kaydet':mode==='register'?'Kayıt ol':mode==='forgot'?'Bağlantı gönder':mode==='password'?'Şifreyi güncelle':'Giriş yap'}</button>
   </form>
