@@ -200,3 +200,12 @@ grant execute on function
  public.gooby_marketing_finish(uuid,text,text),
  public.gooby_marketing_unsubscribe(uuid)
  to service_role;
+
+-- Account preference state must reflect unsubscribe links, not an old browser checkbox.
+create function public.gooby_marketing_status(p_user uuid) returns boolean
+ language sql security definer set search_path='' as $$
+ select exists(select 1 from private.marketing_subscriptions
+  where user_id=p_user and revoked_at is null)
+$$;
+revoke all on function public.gooby_marketing_status(uuid) from public,anon,authenticated;
+grant execute on function public.gooby_marketing_status(uuid) to service_role;
