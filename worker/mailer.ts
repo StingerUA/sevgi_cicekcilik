@@ -26,14 +26,25 @@ export function renderOrderEmail(job:MailJob,origin:string){
 export function transactionalMailEnabled(env:Env){
  return env.EMAIL_NOTIFICATIONS_ENABLED==='true'&&!!env.SMTP2GO_API_KEY&&!!env.MAIL_FROM&&/^\S+@\S+\.\S+$/.test(env.MAIL_FROM);
 }
-export async function sendTransactionalMail(env:Env,job:MailJob){
- if(!transactionalMailEnabled(env))throw new Error('Gooby mail delivery is disabled');
- if(!/^\S+@\S+\.\S+$/.test(job.recipient))throw new Error('Recipient email is invalid');
- const content=renderOrderEmail(job,env.APP_ORIGIN!);
- const response=await fetch('https://api.smtp2go.com/v3/email/send',{method:'POST',headers:{'Content-Type':'application/json','X-Smtp2go-Api-Key':env.SMTP2GO_API_KEY!},body:JSON.stringify({sender:`Gooby <${env.MAIL_FROM}>`,to:[job.recipient],...content}),signal:AbortSignal.timeout(12000)});
+export function mailTestReady(env:Env){return !!env.SMTP2GO_API_KEY&&!!env.MAIL_FROM&&/^\S+@\S+\.\S+$/.test(env.MAIL_FROM);}
+async function smtpSend(env:Env,recipient:string,content:{subject:string;text_body:string;html_body:string}){
+ if(!mailTestReady(env))throw new Error('SMTP2GO configuration is missing');
+ if(!/^\S+@\S+\.\S+$/.test(recipient))throw new Error('Recipient email is invalid');
+ const response=await fetch('https://api.smtp2go.com/v3/email/send',{method:'POST',headers:{'Content-Type':'application/json','X-Smtp2go-Api-Key':env.SMTP2GO_API_KEY!},body:JSON.stringify({sender:`Gooby <${env.MAIL_FROM}>`,to:[recipient],...content}),signal:AbortSignal.timeout(12000)});
  const result=await response.json().catch(()=>({})) as SMTPResponse;
  if(!response.ok||result.data?.failed||result.data?.succeeded!==1)throw new Error('Mail provider did not accept message');
  return result.data?.email_id||'accepted';
+}
+export async function sendTestEmail(env:Env,recipient:string){
+ return smtpSend(env,recipient,{
+  subject:'Gooby | Test e-postası',
+  text_body:'Bu mesaj Gooby yönetim panelinden gönderilen bir test e-postasıdır. Otomatik sipariş ve pazarlama bildirimleri etkinleştirilmedi.',
+  html_body:'<!doctype html><html lang="tr"><body style="font-family:Arial,sans-serif;padding:24px"><h1>Gooby</h1><h2>Test e-postası</h2><p>Bu mesaj yönetim panelinden gönderilmiştir.</p><p>Otomatik sipariş ve pazarlama bildirimleri etkinleştirilmedi.</p></body></html>'
+ });
+}
+export async function sendTransactionalMail(env:Env,job:MailJob){
+ if(!transactionalMailEnabled(env))throw new Error('Gooby mail delivery is disabled');
+ return smtpSend(env,job.recipient,renderOrderEmail(job,env.APP_ORIGIN!));
 }
 export async function drainTransactionalMail(env:Env){
  if(!transactionalMailEnabled(env))return;
