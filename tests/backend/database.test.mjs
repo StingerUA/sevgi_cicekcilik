@@ -80,3 +80,41 @@ test('email test permission enforces owner role and a server-side rate limit',as
  await db.exec('set role authenticated');
  await assert.rejects(run('gooby_email_test_authorize',[A]),/permission denied/);
 });
+
+test('marketing opt-in is explicit, and no existing Gooby account is enrolled automatically',async()=>{
+ assert.equal((await sql('select count(*)::int n from private.marketing_subscriptions')).rows[0].n,0);
+ await sql("update auth.users set email='buyer@example.com', email_confirmed_at=now() where id=$1",[U]);
+ await run('gooby_marketing_consent',[U,true]);
+ const row=(await sql('select subscribed_at,revoked_at,iys_verified_at,source from private.marketing_subscriptions where user_id=$1',[U])).rows[0];
+ assert.ok(row.subscribed_at);assert.equal(row.revoked_at,null);assert.equal(row.iys_verified_at,null);
+ assert.equal(row.source,'gooby_account_explicit_checkbox');
+ assert.equal(await run('gooby_marketing_status',[U]),true);
+ assert.deepEqual((await run('gooby_marketing_audience',[A])).approved,0);
+ const first=await run('gooby_marketing_launch',[A,'Ege fırsatları','Peynir kampanyaları için özel fırsatlar']);
+ assert.equal(first.recipients,0);
+ assert.deepEqual(await run('gooby_marketing_claim',[10]),[]);
+});
+test('marketing campaign queues only after verified İYS opt-in and unsubscribes before further sends',async()=>{
+ await sql("update auth.users set email='buyer@example.com',email_confirmed_at=now() where id=$1",[U]);
+ await run('gooby_marketing_consent',[U,true]);
+ await assert.rejects(run('gooby_marketing_iys_approve',[U,U,'ref-test-123456']),/Yetki/);
+ await run('gooby_marketing_iys_approve',[A,U,'iys-record-test-123']);
+ assert.equal((await run('gooby_marketing_audience',[A])).approved,1);
+ const launched=await run('gooby_marketing_launch',[A,'İndirim duyurusu','Ege ürünleri bu haftaya özel fırsatlarla']);
+ assert.equal(launched.recipients,1);
+ const claimed=await run('gooby_marketing_claim',[10]);assert.equal(claimed.length,1);
+ assert.equal(claimed[0].recipient,'buyer@example.com');
+ assert.equal(await run('gooby_marketing_can_send',[claimed[0].id]),true);
+ const token=(await sql('select unsubscribe_token from private.marketing_subscriptions where user_id=$1',[U])).rows[0].unsubscribe_token;
+ assert.equal(await run('gooby_marketing_unsubscribe',[token]),true);
+ assert.equal(await run('gooby_marketing_can_send',[claimed[0].id]),false);
+ assert.equal(await run('gooby_marketing_status',[U]),false);
+ assert.equal((await run('gooby_marketing_audience',[A])).approved,0);
+ assert.equal((await sql("select state from private.marketing_outbox")).rows[0].state,'suppressed');
+ assert.deepEqual(await run('gooby_marketing_claim',[10]),[]);
+});
+test('marketing data is private from browser roles',async()=>{
+ await db.exec('set role authenticated');
+ await assert.rejects(sql('select * from private.marketing_subscriptions'),/permission denied/);
+ await assert.rejects(run('gooby_marketing_launch',[A,'test','twelve chars']),/permission denied/);
+});
