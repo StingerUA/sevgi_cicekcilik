@@ -2,11 +2,11 @@ import {z} from 'zod';
 import {commands,checkout,type Env,type PaymentRecord} from './contracts';
 import {rpc,authenticate,json,readJSON,readBytes,configured,requireConfig,HttpError,sameOrigin} from './db';
 import {initialize,reconcile,verifyWebhook,requirePayments} from './iyzico';
-import {drainTransactionalMail,mailTestReady,sendTestEmail} from './mailer';
+import {drainTransactionalMail,drainMarketingMail,mailTestReady,marketingMailEnabled,sendTestEmail,sendDemoEmail} from './mailer';
 const cache=()=> (caches as CacheStorage&{default:Cache}).default;
 async function handle(request:Request,env:Env,ctx:ExecutionContext){
  const url=new URL(request.url),path=url.pathname;
- if(path==='/api/config'&&request.method==='GET')return json({configured:configured(env),supabaseUrl:env.SUPABASE_URL||'',supabaseKey:env.SUPABASE_ANON_KEY||'',paymentMode:env.PAYMENT_MODE||'disabled',salesEnabled:env.SALES_ENABLED==='true',termsUrl:env.TERMS_URL||'',privacyUrl:env.PRIVACY_URL||'',merchantName:env.MERCHANT_NAME||'',emailNotificationsEnabled:env.EMAIL_NOTIFICATIONS_ENABLED==='true'&&mailTestReady(env),emailTestReady:mailTestReady(env)});
+ if(path==='/api/config'&&request.method==='GET')return json({configured:configured(env),supabaseUrl:env.SUPABASE_URL||'',supabaseKey:env.SUPABASE_ANON_KEY||'',paymentMode:env.PAYMENT_MODE||'disabled',salesEnabled:env.SALES_ENABLED==='true',termsUrl:env.TERMS_URL||'',privacyUrl:env.PRIVACY_URL||'',merchantName:env.MERCHANT_NAME||'',emailNotificationsEnabled:env.EMAIL_NOTIFICATIONS_ENABLED==='true'&&mailTestReady(env),emailTestReady:mailTestReady(env),marketingEmailEnabled:marketingMailEnabled(env)});
  if(path==='/api/health'&&request.method==='GET'){
   if(!configured(env))return json({status:'setup_required',database:'not_configured'},503);
   try{await rpc(env,'gooby_snapshot',{p_user:null,p_admin:false});return json({status:'ok',database:'connected'});}catch(e){return json({status:'degraded',database:'unavailable',reason:e instanceof HttpError?e.message:'Veri hizmeti yanıt vermedi.'},503);}
@@ -38,8 +38,45 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
   }
   return json({ok:true,accepted:true,recipient:user.email});
  }
+ if(path==='/api/email/demo'&&request.method==='POST'){
+  sameOrigin(request,env);
+  const user=await authenticate(request,env);
+  if(!mailTestReady(env))throw new HttpError(503,'SMTP2GO ayarları eksik.');
+  const body=z.object({kind:z.enum(['order_received','payment_confirmed','campaign'])}).strict().parse(await readJSON(request));
+  await rpc(env,'gooby_email_test_authorize',{p_user:user.id});
+  try{await sendDemoEmail(env,user.email,body.kind);}catch{throw new HttpError(502,'Demo e-postası kabul edilmedi. SMTP2GO raporlarını kontrol edin.');}
+  return json({ok:true,accepted:true,recipient:user.email,demo:true});
+ }
+ if(path==='/api/marketing/audience'&&request.method==='GET'){
+  const user=await authenticate(request,env);
+  const audience=await rpc<Record<string,unknown>>(env,'gooby_marketing_audience',{p_owner:user.id});
+  return json({...audience,deliveryEnabled:marketingMailEnabled(env)});
+ }
+ if(path==='/api/marketing/iys-approve'&&request.method==='POST'){
+  sameOrigin(request,env);
+  const user=await authenticate(request,env);
+  const body=z.object({userId:z.string().uuid(),reference:z.string().trim().min(6).max(120)}).strict().parse(await readJSON(request));
+  await rpc(env,'gooby_marketing_iys_approve',{p_owner:user.id,p_user:body.userId,p_reference:body.reference});
+  return json({ok:true});
+ }
+ if(path==='/api/marketing/launch'&&request.method==='POST'){
+  sameOrigin(request,env);
+  const user=await authenticate(request,env);
+  if(!marketingMailEnabled(env))throw new HttpError(409,'İYS ve gönderim hazırlıkları tamamlanmadan toplu e-posta gönderimi etkinleştirilemez.');
+  const body=z.object({subject:z.string().trim().min(4).max(140),message:z.string().trim().min(10).max(2000)}).strict().parse(await readJSON(request));
+  return json(await rpc(env,'gooby_marketing_launch',{p_owner:user.id,p_subject:body.subject,p_message:body.message}));
+ }
+ if(path==='/api/marketing/unsubscribe'&&(request.method==='GET'||request.method==='POST')){
+  const token=request.method==='GET'?url.searchParams.get('token'):new URLSearchParams(new TextDecoder().decode(await readBytes(request,2048))).get('token');
+  if(!token||!z.string().uuid().safeParse(token).success)throw new HttpError(400,'Geçersiz bağlantı.');
+  const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"};
+  if(request.method==='GET')return new Response('<!doctype html><html lang="tr"><meta charset="utf-8"><title>Gooby abonelik</title><body style="font:16px Arial;margin:3rem"><h1>Gooby</h1><p>Kampanya e-postası aboneliğinden çıkmak istiyor musunuz?</p><form method="POST" action="/api/marketing/unsubscribe"><input type="hidden" name="token" value="'+token+'"><button type="submit">E-posta aboneliğinden çık</button></form></body></html>',{headers});
+  await rpc(env,'gooby_marketing_unsubscribe',{p_token:token});
+  return new Response('<!doctype html><html lang="tr"><meta charset="utf-8"><title>Gooby</title><body style="font:16px Arial;margin:3rem"><h1>Gooby</h1><p>Kampanya e-postası aboneliğiniz sonlandırıldı. Sipariş bilgilendirme mesajları bu işlemden etkilenmez.</p></body></html>',{headers});
+ }
  if(path==='/api/command'&&request.method==='POST'){
   sameOrigin(request,env);const user=await authenticate(request,env);const body=z.object({action:z.enum(Object.keys(commands) as [keyof typeof commands,...(keyof typeof commands)[]]),data:z.unknown()}).strict().parse(await readJSON(request));const data=commands[body.action].parse(body.data);
+  if(body.action==='marketing.consent'){await rpc(env,'gooby_marketing_consent',{p_user:user.id,p_consent:(data as {consent:boolean}).consent});return json({ok:true});}
   await rpc(env,'gooby_command',{p_user:user.id,p_action:body.action,p_data:data});if(/^(product|campaign|delivery)\./.test(body.action))ctx.waitUntil(cache().delete(new Request(url.origin+'/api/catalog')));return json({ok:true});
  }
  if(path==='/api/checkout'&&request.method==='POST'){
@@ -71,5 +108,5 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
 }
 export default {
  async fetch(request:Request,env:Env,ctx:ExecutionContext){try{return await handle(request,env,ctx);}catch(e){if(e instanceof z.ZodError)return json({error:'Bilgilerinizi kontrol edin.',details:e.issues.map(x=>({field:x.path.join('.'),message:x.message}))},400);if(e instanceof HttpError)return json({error:e.message},e.status);console.error('gooby_request_failed',{path:new URL(request.url).pathname,error:e instanceof Error?e.name:'UnknownError'});return json({error:'İşlem tamamlanamadı. Sipariş durumunuzu kontrol edin ve tekrar deneyin.'},503);}},
- async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){if(!configured(env))return;ctx.waitUntil(drainTransactionalMail(env).catch(()=>console.error('gooby_mail_batch_failed')));ctx.waitUntil((async()=>{const records=await rpc<PaymentRecord[]>(env,'gooby_pending_payments');for(const record of records){try{await reconcile(env,record);await rpc(env,'gooby_payment',{p_action:'expire',p_data:{orderId:record.order.id}});}catch{console.error('gooby_reconciliation_pending',{orderId:record.order.id});}finally{await rpc(env,'gooby_payment',{p_action:'touch',p_data:{orderId:record.order.id}});}}})());}
+ async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){if(!configured(env))return;ctx.waitUntil(drainTransactionalMail(env).catch(()=>console.error('gooby_mail_batch_failed')));ctx.waitUntil(drainMarketingMail(env).catch(()=>console.error('gooby_marketing_batch_failed')));ctx.waitUntil((async()=>{const records=await rpc<PaymentRecord[]>(env,'gooby_pending_payments');for(const record of records){try{await reconcile(env,record);await rpc(env,'gooby_payment',{p_action:'expire',p_data:{orderId:record.order.id}});}catch{console.error('gooby_reconciliation_pending',{orderId:record.order.id});}finally{await rpc(env,'gooby_payment',{p_action:'touch',p_data:{orderId:record.order.id}});}}})());}
 };
