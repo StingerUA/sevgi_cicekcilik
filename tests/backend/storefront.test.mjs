@@ -122,3 +122,57 @@ test('public and cross-origin users cannot send test email',async()=>{
  assert.equal((await worker.fetch(req('https://attacker.example','Bearer valid'),env,{})).status,403);
  assert.equal((await worker.fetch(req('https://gooby.example'),env,{})).status,401);
 });
+
+test('DEMO mail templates visibly disclose that no order or payment exists',async()=>{
+ const base=process.env.GOOBY_TEST_BUNDLE_DIR;
+ const mailer=await import(pathToFileURL(join(base,'mailer.mjs')));
+ for(const kind of ['order_received','payment_confirmed','campaign']){
+  const content=mailer.renderDemoEmail(kind);
+  assert.match(content.subject,/\[DEMO\]/);
+  assert.match(content.text_body,/GERÇEK SİPARİŞ VEYA ÖDEME YOKTUR/);
+  assert.match(content.html_body,/DEM[O]/);
+  assert.doesNotMatch(content.text_body,/https:\/\/cpp.iyzipay.com/);
+ }
+ const sample=mailer.renderMarketingEmail({id:'x',recipient:'test@example.com',subject:'<script>bad</script>',message:'hello <img src=x onerror=alert(1)>',token:'demo'},'https://gooby.example');
+ assert.doesNotMatch(sample.html_body,/<script>/);
+ assert.match(sample.html_body,/&lt;script&gt;/);
+ assert.match(sample.text_body,/api\/marketing\/unsubscribe/);
+ assert.equal(mailer.marketingMailEnabled({SMTP2GO_API_KEY:'secret',MAIL_FROM:'gooby@albaspace.com.tr',MARKETING_EMAIL_ENABLED:'false'}),false);
+});
+test('DEMO email is addressed only to authenticated owner email and never creates real orders',async()=>{
+ const base=process.env.GOOBY_TEST_BUNDLE_DIR;
+ const worker=(await import(pathToFileURL(join(base,'index.mjs')))).default;
+ const env={APP_ORIGIN:'https://gooby.example',SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'public-test',SUPABASE_SERVICE_ROLE_KEY:'service-test',SMTP2GO_API_KEY:'test-secret',MAIL_FROM:'gooby@albaspace.com.tr',PAYMENT_MODE:'disabled',SALES_ENABLED:'false',MARKETING_EMAIL_ENABLED:'false'};
+ const saved=globalThis.fetch,calls=[];
+ try{
+  globalThis.fetch=async(url,options)=>{
+   const address=String(url);calls.push(address);
+   if(address.endsWith('/auth/v1/user'))return Response.json({id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',email:'owner@example.com',email_confirmed_at:'2026-10-21T00:00:00Z'});
+   if(address.endsWith('/rest/v1/rpc/gooby_email_test_authorize'))return Response.json(null);
+   if(address==='https://api.smtp2go.com/v3/email/send'){
+    const body=JSON.parse(options.body);
+    assert.deepEqual(body.to,['owner@example.com']);
+    assert.match(body.subject,/\[DEMO\]/);
+    assert.match(body.text_body,/GERÇEK SİPARİŞ VEYA ÖDEME YOKTUR/);
+    return Response.json({data:{succeeded:1,failed:0}});
+   }
+   throw new Error('Unexpected network request: '+address);
+  };
+  const res=await worker.fetch(new Request('https://gooby.example/api/email/demo',{method:'POST',headers:{Origin:'https://gooby.example',Authorization:'Bearer valid','Content-Type':'application/json'},body:JSON.stringify({kind:'payment_confirmed'})}),env,{});
+  assert.equal(res.status,200);
+  assert.equal((await res.json()).demo,true);
+  assert.equal(calls.filter(x=>x.includes('smtp2go.com')).length,1);
+  assert.equal(calls.some(x=>x.includes('gooby_reserve')||x.includes('iyzipay.com')),false);
+ }finally{globalThis.fetch=saved;}
+});
+test('bulk marketing cannot launch while İYS live delivery is not enabled',async()=>{
+ const base=process.env.GOOBY_TEST_BUNDLE_DIR;
+ const worker=(await import(pathToFileURL(join(base,'index.mjs')))).default;
+ const env={APP_ORIGIN:'https://gooby.example',SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'test',SUPABASE_SERVICE_ROLE_KEY:'test',MARKETING_EMAIL_ENABLED:'false'};
+ const saved=globalThis.fetch;
+ try{
+  globalThis.fetch=async()=>Response.json({id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',email:'owner@example.com',email_confirmed_at:'2026-10-21T00:00:00Z'});
+  const res=await worker.fetch(new Request('https://gooby.example/api/marketing/launch',{method:'POST',headers:{Origin:'https://gooby.example',Authorization:'Bearer valid','Content-Type':'application/json'},body:JSON.stringify({subject:'New offers',message:'Discounts for our customers'})}),env,{});
+  assert.equal(res.status,409);
+ }finally{globalThis.fetch=saved;}
+});
