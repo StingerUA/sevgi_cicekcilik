@@ -13,8 +13,8 @@ const reserve=(u=U,k=crypto.randomUUID(),d=data())=>run('gooby_reserve',[u,k,JSO
 const payment=(action,data)=>run('gooby_payment',[action,JSON.stringify(data)]);
 const stock=async()=>Number((await sql("select stock from public.variants where product_id='cheese'")).rows[0].stock);
 const settled=async()=>{const {order}=await reserve();await payment('attach',{orderId:order.id,token:'test-token',checkoutUrl:'https://sandbox-cpp.iyzipay.com/test'});await payment('settle',{orderId:order.id,token:'test-token',amount:order.total,currency:'TRY',paymentId:'p1',state:'paid'});return order;};
-before(async()=>{db=new PGlite();await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to anon,authenticated,service_role;grant execute on function auth.uid() to authenticated;`);const dir=new URL('../../supabase/migrations/',import.meta.url);for(const f of (await readdir(dir)).filter(x=>x.endsWith('.sql')).sort())await db.exec(await readFile(new URL(f,dir),'utf8'));});
-beforeEach(async()=>{await db.exec('reset role;truncate public.orders,public.tickets,public.customers,public.products,public.variants,public.campaigns,public.staff_members,public.deletion_requests,private.audit,private.request_limits,auth.users cascade;');await sql('insert into auth.users values($1),($2),($3)',[U,V,A]);await sql("insert into public.staff_members values($1,'owner')",[A]);await command(A,'product.save',product());await command(U,'customer.save',{addresses:[addr]});await command(V,'customer.save',{addresses:[addr]});});
+before(async()=>{db=new PGlite();await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to anon,authenticated,service_role;grant execute on function auth.uid() to authenticated;`);const dir=new URL('../../supabase/migrations/',import.meta.url);for(const f of (await readdir(dir)).filter(x=>x.endsWith('.sql')).sort())await db.exec(await readFile(new URL(f,dir),'utf8'));});
+beforeEach(async()=>{await db.exec('reset role;truncate public.orders,public.tickets,public.customers,public.products,public.variants,public.campaigns,public.staff_members,public.deletion_requests,private.audit,private.request_limits,private.email_outbox,auth.users cascade;');await sql('insert into auth.users(id) values($1),($2),($3)',[U,V,A]);await sql("insert into public.staff_members values($1,'owner')",[A]);await command(A,'product.save',product());await command(U,'customer.save',{addresses:[addr]});await command(V,'customer.save',{addresses:[addr]});});
 after(async()=>{await db?.close();});
 test('anonymous reads only published catalogue and cannot read customers',async()=>{await command(A,'product.save',{...product(),id:'hidden',published:false});await db.exec('set role anon');assert.equal((await sql('select * from public.products')).rows.length,1);await assert.rejects(sql('select * from public.customers'),/permission denied/);});
 test('authenticated customer cannot invoke privileged RPC or update a price',async()=>{await db.exec('set role authenticated');await assert.rejects(command(U,'product.save',product()),/permission denied/);await assert.rejects(sql('update public.variants set price=1'),/permission denied/);});
@@ -36,3 +36,37 @@ test('repeated failure notification does not double-restock',async()=>{const {or
 test('stale product edit cannot overwrite checkout stock changes',async()=>{await reserve();await assert.rejects(command(A,'product.save',{...product(),revision:1}),/Ürün değişti/);assert.equal(await stock(),8);});
 test('deletion request records intent without claiming account was deleted',async()=>{await command(U,'deletion.request',{});await command(U,'deletion.request',{});assert.equal((await sql('select * from public.deletion_requests')).rows.length,1);assert.equal((await sql('select * from auth.users where id=$1',[U])).rows.length,1);});
 test('staff catalogue role cannot change orders or see other buyers in snapshot',async()=>{await sql("insert into public.staff_members values($1,'catalog')",[V]);await reserve(U);const state=await run('gooby_snapshot',[V,true]);assert.equal(state.orders.length,0);await assert.rejects(command(V,'delivery.save',{fee:0,minimum:0,freeOver:10000,districts:['Efeler'],revision:1}),/Yönetici yetkisi/);});
+
+test('transactional emails queue only for verified buyers and deduplicate paid notifications',async()=>{
+ await sql("update auth.users set email='buyer@example.com',email_confirmed_at=now() where id=$1",[U]);
+ const {order}=await reserve();
+ let rows=(await sql('select kind,state from private.email_outbox order by created_at')).rows;
+ assert.deepEqual(rows.map(r=>r.kind),['order_received']);
+ assert.equal(rows[0].state,'queued');
+ await payment('attach',{orderId:order.id,token:'mail-token'});
+ await payment('settle',{orderId:order.id,token:'mail-token',amount:order.total,currency:'TRY',state:'paid'});
+ await payment('settle',{orderId:order.id,token:'mail-token',amount:order.total,currency:'TRY',state:'paid'});
+ rows=(await sql('select kind from private.email_outbox order by kind')).rows;
+ assert.deepEqual(rows.map(r=>r.kind),['order_received','payment_confirmed']);
+ await command(A,'order.status',{id:order.id,status:'Hazırlanıyor'});
+ await command(A,'order.status',{id:order.id,status:'Yola çıktı'});
+ assert.equal((await sql("select count(*)::integer as n from private.email_outbox where kind='order_shipped'")).rows[0].n,1);
+});
+test('unverified customer does not enter email outbox and browser cannot inspect it',async()=>{
+ await sql("update auth.users set email='unverified@example.com' where id=$1",[U]);
+ await reserve();
+ assert.equal((await sql('select count(*)::integer as n from private.email_outbox')).rows[0].n,0);
+ await db.exec('set role authenticated');
+ await assert.rejects(sql('select * from private.email_outbox'),/permission denied/);
+});
+test('email queue claims and acknowledges messages with bounded attempts',async()=>{
+ await sql("update auth.users set email='buyer@example.com',email_confirmed_at=now() where id=$1",[U]);
+ await reserve();
+ const claim=await run('gooby_email_claim',[10]);
+ assert.equal(claim.length,1);
+ assert.equal(claim[0].kind,'order_received');
+ assert.equal((await run('gooby_email_claim',[10])).length,0);
+ await run('gooby_email_finish',[claim[0].id,true,'mail-123']);
+ assert.equal((await sql("select state from private.email_outbox")).rows[0].state,'sent');
+ assert.equal((await run('gooby_email_claim',[10])).length,0);
+});
