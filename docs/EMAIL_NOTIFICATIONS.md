@@ -14,6 +14,30 @@ Current state: code ready, dispatch **disabled** by default. This is not an indi
 5. Deploy via GitHub Actions so the latest mail Worker and migrations run in the same environment. Confirm new Supabase migration exists before enabling.
 6. Monitor SMTP2GO Reports → Activity. HTTP 200 / API accepted means accepted by SMTP2GO, not proof of mailbox delivery.
 
+## Presentation-only emails and real marketing campaigns (21 October 2026)
+
+The Gooby SMTP2GO sender is `gooby@albaspace.com.tr`. The address has been verified at the domain level, and the user has received one SMTP2GO test message successfully.
+
+**Demo:** owner-only **/admin → E-posta kampanyaları → Sunum için demo mesajlar**.
+Choose one of:
+- `order_received`: fixed sample order with **payment pending**.
+- `payment_confirmed`: fixed sample order with an apparently paid receipt but explicitly marked **[DEMO]** and **no money was collected**.
+- `campaign`: example seasonal promotion, without any actual promo code or sale.
+
+The server sends these messages only to the currently authenticated **owner's confirmed email**, never an arbitrary recipient. No products, prices, inventory, real orders, provider checkout or paid status are modified. They are rate-limited to three test requests per minute in the server-side `gooby_email_test_authorize` RPC.
+
+**Marketing campaigns:** only the separate explicit email permission checkbox in the signed-in customer account records an opt-in. No one is imported from `auth.users` automatically. Subscribed recipients must additionally be verified in the official Turkish **İYS** system before they can receive marketing. The owner can record the official verification reference on `/admin → E-posta kampanyaları` after checking İYS manually. This is **not an automatic İYS integration**. Do not use it without a real current permission and actual evidence.
+
+The campaign editor accepts a subject and message, displays the verified eligible audience count and requires confirmation before launch. An owner-only server RPC caps campaigns to 500 eligible recipients and limits launch attempts. Delivery is queued (10 messages per cron cycle, approx every 5 minutes), and a recipient's current IYS approval and unsubscribe status is checked before every send. Every campaign email includes an unsubscribe link: a GET confirmation screen followed by a POST to revoke future marketing; transactional emails are unaffected.
+
+The production Wrangler config now sets `MARKETING_EMAIL_ENABLED=true`, but delivery is still **eligible-recipient only**, and the new audience has 0 explicitly subscribed and 0 verified recipients. Do not mistake this for permission to email every registered Gooby user. `EMAIL_NOTIFICATIONS_ENABLED=false`, `PAYMENT_MODE=disabled` and `SALES_ENABLED=false` remain in place.
+
+For compliance and future scale: the business must obtain required İYS registration, synchronize consent and opt-outs according to current Turkish rules, monitor SMTP2GO bounces and complaints, and review KVKK notices. The manual reference gate is intended as a temporary limited-volume check, not a substitute for an official İYS integration or legal review. Use suppression and unsubscribe controls; never upload scraped/unsolicited lists.
+
+Official guidance:
+- https://ticaret.gov.tr/ic-ticaret/ticari-elektronik-iletiler/ileti-yonetim-sistemi-iys
+- https://iys.org.tr/iys/sss
+
 ## Test before enabling automatic notifications
 
 The admin owner can send one fixed Turkish test message to their own verified Supabase email from **/admin → Bağlantılar → SMTP2GO · Test e-postası**. No recipient address or message body can be selected in this action. SMTP2GO credentials must be configured but `EMAIL_NOTIFICATIONS_ENABLED` should remain `false`. The API checks the authenticated owner role and enforces a database rate limit of three requests per minute.
