@@ -70,3 +70,13 @@ test('email queue claims and acknowledges messages with bounded attempts',async(
  assert.equal((await sql("select state from private.email_outbox")).rows[0].state,'sent');
  assert.equal((await run('gooby_email_claim',[10])).length,0);
 });
+
+test('email test permission enforces owner role and a server-side rate limit',async()=>{
+ await assert.rejects(run('gooby_email_test_authorize',[U]),/mağaza sahibi/);
+ await run('gooby_email_test_authorize',[A]);
+ await run('gooby_email_test_authorize',[A]);
+ await run('gooby_email_test_authorize',[A]);
+ await assert.rejects(run('gooby_email_test_authorize',[A]),/Çok fazla istek/);
+ await db.exec('set role authenticated');
+ await assert.rejects(run('gooby_email_test_authorize',[A]),/permission denied/);
+});
