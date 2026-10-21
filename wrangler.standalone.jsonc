@@ -31,6 +31,6 @@
     "PAYMENT_MODE": "disabled",
     "SALES_ENABLED": "false",
     "EMAIL_NOTIFICATIONS_ENABLED": "false",
-    "MARKETING_EMAIL_ENABLED": "false"
+    "MARKETING_EMAIL_ENABLED": "true"
   }
 }
