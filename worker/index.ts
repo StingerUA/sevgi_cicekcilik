@@ -2,6 +2,7 @@ import {z} from 'zod';
 import {commands,checkout,type Env,type PaymentRecord} from './contracts';
 import {rpc,authenticate,json,readJSON,readBytes,configured,requireConfig,HttpError,sameOrigin} from './db';
 import {initialize,reconcile,verifyWebhook,requirePayments} from './iyzico';
+import {drainTransactionalMail} from './mailer';
 const cache=()=> (caches as CacheStorage&{default:Cache}).default;
 async function handle(request:Request,env:Env,ctx:ExecutionContext){
  const url=new URL(request.url),path=url.pathname;
@@ -60,5 +61,5 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
 }
 export default {
  async fetch(request:Request,env:Env,ctx:ExecutionContext){try{return await handle(request,env,ctx);}catch(e){if(e instanceof z.ZodError)return json({error:'Bilgilerinizi kontrol edin.',details:e.issues.map(x=>({field:x.path.join('.'),message:x.message}))},400);if(e instanceof HttpError)return json({error:e.message},e.status);console.error('gooby_request_failed',{path:new URL(request.url).pathname,error:e instanceof Error?e.name:'UnknownError'});return json({error:'İşlem tamamlanamadı. Sipariş durumunuzu kontrol edin ve tekrar deneyin.'},503);}},
- async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){if(!configured(env))return;ctx.waitUntil((async()=>{const records=await rpc<PaymentRecord[]>(env,'gooby_pending_payments');for(const record of records){try{await reconcile(env,record);await rpc(env,'gooby_payment',{p_action:'expire',p_data:{orderId:record.order.id}});}catch{console.error('gooby_reconciliation_pending',{orderId:record.order.id});}finally{await rpc(env,'gooby_payment',{p_action:'touch',p_data:{orderId:record.order.id}});}}})());}
+ async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){if(!configured(env))return;ctx.waitUntil(drainTransactionalMail(env).catch(()=>console.error('gooby_mail_batch_failed')));ctx.waitUntil((async()=>{const records=await rpc<PaymentRecord[]>(env,'gooby_pending_payments');for(const record of records){try{await reconcile(env,record);await rpc(env,'gooby_payment',{p_action:'expire',p_data:{orderId:record.order.id}});}catch{console.error('gooby_reconciliation_pending',{orderId:record.order.id});}finally{await rpc(env,'gooby_payment',{p_action:'touch',p_data:{orderId:record.order.id}});}}})());}
 };
