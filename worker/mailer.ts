@@ -61,6 +61,30 @@ export async function sendTransactionalMail(env:Env,job:MailJob){
  if(!transactionalMailEnabled(env))throw new Error('Gooby mail delivery is disabled');
  return smtpSend(env,job.recipient,renderOrderEmail(job,env.APP_ORIGIN!));
 }
+export type MarketingMailJob={id:string;recipient:string;subject:string;message:string;token:string};
+export function marketingMailEnabled(env:Env){return env.MARKETING_EMAIL_ENABLED==='true'&&mailTestReady(env);}
+export function renderMarketingEmail(job:MarketingMailJob,origin:string){
+ const unsubscribe=origin+'/api/marketing/unsubscribe?token='+encodeURIComponent(job.token);
+ const subject='Gooby | '+job.subject;
+ const text_body=job.message+'\n\nGooby kampanya bildirimi.\nE-posta aboneliğinden çıkış: '+unsubscribe;
+ const html_body=`<!doctype html><html lang="tr"><body style="font-family:Arial,sans-serif;background:#f4f6f0;color:#203729;padding:24px"><div style="max-width:600px;margin:auto;background:white;padding:28px;border-radius:16px"><h1 style="color:#087d40">Gooby</h1><h2>${escape(job.subject)}</h2><p style="white-space:pre-line">${escape(job.message)}</p><hr><p style="font-size:13px">Gooby kampanya bildirimi. <a href="${escape(unsubscribe)}">E-posta aboneliğinden çık</a>.</p></div></body></html>`;
+ return {subject,text_body,html_body};
+}
+export async function drainMarketingMail(env:Env){
+ if(!marketingMailEnabled(env))return;
+ const jobs=await rpc<MarketingMailJob[]>(env,'gooby_marketing_claim',{p_max:10});
+ for(const job of jobs){
+  try{
+   const eligible=await rpc<boolean>(env,'gooby_marketing_can_send',{p_id:job.id});
+   if(!eligible){await rpc(env,'gooby_marketing_finish',{p_id:job.id,p_state:'suppressed',p_provider_id:null});continue;}
+   const providerId=await smtpSend(env,job.recipient,renderMarketingEmail(job,env.APP_ORIGIN!));
+   await rpc(env,'gooby_marketing_finish',{p_id:job.id,p_state:'sent',p_provider_id:providerId});
+  }catch{
+   console.error('gooby_marketing_delivery_failed',{type:'campaign'});
+   await rpc(env,'gooby_marketing_finish',{p_id:job.id,p_state:'retry',p_provider_id:null}).catch(()=>{});
+  }
+ }
+}
 export async function drainTransactionalMail(env:Env){
  if(!transactionalMailEnabled(env))return;
  const jobs=await rpc<MailJob[]>(env,'gooby_email_claim',{p_max:10});
