@@ -15,7 +15,7 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
   requireConfig(env);const key=new Request(url.origin+'/api/catalog');const cached=await cache().match(key);if(cached)return cached;
   const state=await rpc(env,'gooby_snapshot',{p_user:null,p_admin:false});const response=Response.json(state,{headers:{'Cache-Control':'public,max-age=30','X-Content-Type-Options':'nosniff'}});ctx.waitUntil(cache().put(key,response.clone()));return response;
  }
- if(path==='/api/me'&&request.method==='GET'){const user=await authenticate(request,env);const state=await rpc<Record<string,unknown>>(env,'gooby_snapshot',{p_user:user.id,p_admin:url.searchParams.get('scope')==='admin'});return json({...state,user});}
+ if(path==='/api/me'&&request.method==='GET'){const user=await authenticate(request,env);const state=await rpc<Record<string,unknown>>(env,'gooby_snapshot',{p_user:user.id,p_admin:url.searchParams.get('scope')==='admin'});const marketingSubscribed=await rpc<boolean>(env,'gooby_marketing_status',{p_user:user.id});return json({...state,user,marketingSubscribed});}
  if(path==='/api/orders'&&request.method==='GET'){
   const user=await authenticate(request,env);const before=z.string().datetime({offset:true}).parse(url.searchParams.get('before')),id=z.string().uuid().parse(url.searchParams.get('id'));
   return json(await rpc(env,'gooby_orders',{p_user:user.id,p_admin:url.searchParams.get('scope')==='admin',p_before:before,p_id:id}));
