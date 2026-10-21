@@ -85,3 +85,40 @@ test('Gooby email templates are Turkish, escape product names and never claim pa
  assert.equal(mailer.transactionalMailEnabled({}),false);
  assert.equal(mailer.transactionalMailEnabled({EMAIL_NOTIFICATIONS_ENABLED:'true',MAIL_FROM:'sender@example.com'}),false);
 });
+
+test('owner test email sends one message while automated emails remain disabled',async()=>{
+ const base=process.env.GOOBY_TEST_BUNDLE_DIR;
+ assert.ok(base);
+ const worker=(await import(pathToFileURL(join(base,'index.mjs')))).default;
+ const env={SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'public-test',SUPABASE_SERVICE_ROLE_KEY:'service-test',APP_ORIGIN:'https://gooby.example',MAIL_FROM:'gooby@albaspace.com.tr',SMTP2GO_API_KEY:'test-smtp-key',EMAIL_NOTIFICATIONS_ENABLED:'false'};
+ const original=globalThis.fetch, calls=[];
+ try{
+  globalThis.fetch=async(url,options)=>{
+   const address=String(url);
+   calls.push(address);
+   if(address.endsWith('/auth/v1/user'))return Response.json({id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',email:'owner@example.com',email_confirmed_at:'2026-10-21T00:00:00Z'});
+   if(address.endsWith('/rest/v1/rpc/gooby_email_test_authorize'))return Response.json(null);
+   if(address==='https://api.smtp2go.com/v3/email/send'){
+    const msg=JSON.parse(options.body);
+    assert.equal(msg.sender,'Gooby <gooby@albaspace.com.tr>');
+    assert.deepEqual(msg.to,['owner@example.com']);
+    assert.match(msg.subject,/Test/);
+    return Response.json({data:{succeeded:1,failed:0,email_id:'test-id'}});
+   }
+   throw new Error('Unexpected URL: '+address);
+  };
+  const response=await worker.fetch(new Request('https://gooby.example/api/email/test',{method:'POST',headers:{Origin:'https://gooby.example',Authorization:'Bearer valid'}}),env,{});
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{ok:true,accepted:true,recipient:'owner@example.com'});
+  assert.equal(calls.filter(x=>x.includes('smtp2go.com')).length,1);
+  assert.equal(env.EMAIL_NOTIFICATIONS_ENABLED,'false');
+ }finally{globalThis.fetch=original;}
+});
+test('public and cross-origin users cannot send test email',async()=>{
+ const base=process.env.GOOBY_TEST_BUNDLE_DIR;
+ const worker=(await import(pathToFileURL(join(base,'index.mjs')))).default;
+ const env={APP_ORIGIN:'https://gooby.example',SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'public-test',SUPABASE_SERVICE_ROLE_KEY:'service-test',MAIL_FROM:'gooby@albaspace.com.tr',SMTP2GO_API_KEY:'test-key'};
+ const req=(origin,authorization)=>new Request('https://gooby.example/api/email/test',{method:'POST',headers:{Origin:origin,...(authorization?{Authorization:authorization}:{})}});
+ assert.equal((await worker.fetch(req('https://attacker.example','Bearer valid'),env,{})).status,403);
+ assert.equal((await worker.fetch(req('https://gooby.example'),env,{})).status,401);
+});
