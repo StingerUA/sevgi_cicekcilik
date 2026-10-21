@@ -70,3 +70,18 @@ test('uses apikey only with modern Supabase server keys',async()=>{
   assert.deepEqual(seen,[{key:'sb_secret_example',authorization:null},{key:'legacy-jwt-test',authorization:'Bearer legacy-jwt-test'}]);
  }finally{globalThis.fetch=oldFetch;}
 });
+
+test('Gooby email templates are Turkish, escape product names and never claim payment before settlement',async()=>{
+ const base=process.env.GOOBY_TEST_BUNDLE_DIR;
+ assert.ok(base);
+ const mailer=await import(pathToFileURL(join(base,'mailer.mjs')));
+ const payload={orderId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',total:24000,test:false,items:[{name:'<script>bad</script>',quantity:2}]};
+ const draft=mailer.renderOrderEmail({id:'test',kind:'order_received',recipient:'buyer@example.com',payload},'https://gooby.example');
+ assert.match(draft.text_body,/Ödeme henüz onaylanmadı/);
+ assert.doesNotMatch(draft.html_body,/<script>/);
+ assert.match(draft.html_body,/&lt;script&gt;/);
+ const paid=mailer.renderOrderEmail({id:'test',kind:'payment_confirmed',recipient:'buyer@example.com',payload},'https://gooby.example');
+ assert.match(paid.text_body,/Ödemeniz doğrulandı/);
+ assert.equal(mailer.transactionalMailEnabled({}),false);
+ assert.equal(mailer.transactionalMailEnabled({EMAIL_NOTIFICATIONS_ENABLED:'true',MAIL_FROM:'sender@example.com'}),false);
+});
