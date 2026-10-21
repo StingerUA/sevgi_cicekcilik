@@ -2,9 +2,9 @@ import {createClient,type SupabaseClient,type Session} from '@supabase/supabase-
 import {useState,useEffect,useRef,useCallback,type ReactNode} from 'react';
 import {StoreContext,type StoreValue} from '../lib/store';
 import {initialStore,type Store,type Product} from '../lib/catalog';
-export type LiveConfig={configured:boolean;supabaseUrl:string;supabaseKey:string;paymentMode:string;salesEnabled:boolean;termsUrl:string;privacyUrl:string;merchantName:string;emailNotificationsEnabled?:boolean;emailTestReady?:boolean};
+export type LiveConfig={configured:boolean;supabaseUrl:string;supabaseKey:string;paymentMode:string;salesEnabled:boolean;termsUrl:string;privacyUrl:string;merchantName:string;emailNotificationsEnabled?:boolean;emailTestReady?:boolean;marketingEmailEnabled?:boolean};
 export type LiveContext={user:{id:string;email:string}|null;role:string|null;client:SupabaseClient;config:LiveConfig;refresh:()=>Promise<void>;signOut:()=>Promise<void>;loadOlderOrders:()=>Promise<void>;command:(action:string,data:unknown)=>Promise<void>;upload:(file:File)=>Promise<string>;checkout:(data:Record<string,unknown>)=>Promise<{url?:string;orderId:string;paymentStatus?:string}>};
-type Snapshot={products:Product[];campaigns:Store['campaigns'];delivery:Store['delivery'];orders:Store['orders'];tickets:Store['tickets'];role:string|null;user:LiveContext['user'];customer:Partial<Pick<Store,'addresses'|'favorites'|'profile'|'preferences'>>|null};
+type Snapshot={products:Product[];campaigns:Store['campaigns'];delivery:Store['delivery'];orders:Store['orders'];tickets:Store['tickets'];role:string|null;user:LiveContext['user'];customer:Partial<Pick<Store,'addresses'|'favorites'|'profile'|'preferences'>>|null;marketingSubscribed?:boolean};
 const blank=():Store=>({...structuredClone(initialStore),products:[],campaigns:[]});
 const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 export function LiveStoreProvider({children,config}:{children:ReactNode;config:LiveConfig}){
@@ -19,7 +19,7 @@ export function LiveStoreProvider({children,config}:{children:ReactNode;config:L
   if(session.current){snapshot=await request('/api/me');signedUser=snapshot.user;if(location.pathname.startsWith('/admin')&&snapshot.role)snapshot=await request('/api/me?scope=admin');}
   if(epoch!==generation.current)return;
   const customer=snapshot.customer||{},base=current.current;
-  set({...blank(),...base,products:snapshot.products,campaigns:snapshot.campaigns,delivery:snapshot.delivery,orders:snapshot.orders||[],tickets:snapshot.tickets||[],addresses:customer.addresses||[],favorites:customer.favorites||(signedUser?[]:base.favorites),profile:{name:customer.profile?.name||'',phone:customer.profile?.phone||'',email:signedUser?.email||'',preview:!!signedUser},preferences:{...base.preferences,...customer.preferences},selectedAddress:(customer.addresses||[]).some((a:{id:string})=>a.id===base.selectedAddress)?base.selectedAddress:customer.addresses?.[0]?.id||''});
+  set({...blank(),...base,products:snapshot.products,campaigns:snapshot.campaigns,delivery:snapshot.delivery,orders:snapshot.orders||[],tickets:snapshot.tickets||[],addresses:customer.addresses||[],favorites:customer.favorites||(signedUser?[]:base.favorites),profile:{name:customer.profile?.name||'',phone:customer.profile?.phone||'',email:signedUser?.email||'',preview:!!signedUser},preferences:{...base.preferences,...customer.preferences,...(signedUser?{email:!!snapshot.marketingSubscribed}:{})},selectedAddress:(customer.addresses||[]).some((a:{id:string})=>a.id===base.selectedAddress)?base.selectedAddress:customer.addresses?.[0]?.id||''});
   setRole(snapshot.role||null);setUser(signedUser);setReady(true);
  },[request]);
  useEffect(()=>{let alive=true;try{const local=JSON.parse(localStorage.getItem('gooby-cart-v1')||'{}');if(Array.isArray(local.cart))current.current.cart=local.cart.filter((x:any)=>typeof x.productId==='string'&&typeof x.variantId==='string'&&Number.isInteger(x.quantity)&&x.quantity>0&&x.quantity<=100).slice(0,50);if(local.theme==='dark')current.current.preferences.theme='dark';}catch{}
@@ -45,6 +45,7 @@ export function LiveStoreProvider({children,config}:{children:ReactNode;config:L
    if(!equal(before.favorites,next.favorites))customer.favorites=next.favorites;
    if(before.profile.name!==next.profile.name||before.profile.phone!==next.profile.phone)customer.profile={name:next.profile.name,phone:next.profile.phone};
    if(!equal(before.preferences,next.preferences))customer.preferences=next.preferences;
+   if(session.current&&before.preferences.email!==next.preferences.email)actions.push({action:'marketing.consent',data:{consent:next.preferences.email}});
    if(Object.keys(customer).length&&session.current)actions.push({action:'customer.save',data:customer});
    if(!session.current&&(customer.addresses||customer.profile))throw new Error('Adres kaydetmek için giriş yapın.');
    for(const t of next.tickets){const old=before.tickets.find(x=>x.id===t.id);if(!old)actions.push({action:'ticket.create',data:{topic:t.topic,subject:t.subject,body:t.body}});else if(t.status!==old.status)actions.push({action:'ticket.status',data:{id:t.id,status:t.status}});}
