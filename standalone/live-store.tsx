@@ -2,7 +2,7 @@ import {createClient,type SupabaseClient,type Session} from '@supabase/supabase-
 import {useState,useEffect,useRef,useCallback,type ReactNode} from 'react';
 import {StoreContext,type StoreValue} from '../lib/store';
 import {initialStore,type Store,type Product} from '../lib/catalog';
-export type LiveConfig={configured:boolean;supabaseUrl:string;supabaseKey:string;paymentMode:string;salesEnabled:boolean;termsUrl:string;privacyUrl:string;merchantName:string;emailNotificationsEnabled?:boolean};
+export type LiveConfig={configured:boolean;supabaseUrl:string;supabaseKey:string;paymentMode:string;salesEnabled:boolean;termsUrl:string;privacyUrl:string;merchantName:string;emailNotificationsEnabled?:boolean;emailTestReady?:boolean};
 export type LiveContext={user:{id:string;email:string}|null;role:string|null;client:SupabaseClient;config:LiveConfig;refresh:()=>Promise<void>;signOut:()=>Promise<void>;loadOlderOrders:()=>Promise<void>;command:(action:string,data:unknown)=>Promise<void>;upload:(file:File)=>Promise<string>;checkout:(data:Record<string,unknown>)=>Promise<{url?:string;orderId:string;paymentStatus?:string}>};
 type Snapshot={products:Product[];campaigns:Store['campaigns'];delivery:Store['delivery'];orders:Store['orders'];tickets:Store['tickets'];role:string|null;user:LiveContext['user'];customer:Partial<Pick<Store,'addresses'|'favorites'|'profile'|'preferences'>>|null};
 const blank=():Store=>({...structuredClone(initialStore),products:[],campaigns:[]});
