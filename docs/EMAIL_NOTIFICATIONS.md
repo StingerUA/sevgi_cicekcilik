@@ -14,6 +14,14 @@ Current state: code ready, dispatch **disabled** by default. This is not an indi
 5. Deploy via GitHub Actions so the latest mail Worker and migrations run in the same environment. Confirm new Supabase migration exists before enabling.
 6. Monitor SMTP2GO Reports → Activity. HTTP 200 / API accepted means accepted by SMTP2GO, not proof of mailbox delivery.
 
+## Test before enabling automatic notifications
+
+The admin owner can send one fixed Turkish test message to their own verified Supabase email from **/admin → Bağlantılar → SMTP2GO · Test e-postası**. No recipient address or message body can be selected in this action. SMTP2GO credentials must be configured but `EMAIL_NOTIFICATIONS_ENABLED` should remain `false`. The API checks the authenticated owner role and enforces a database rate limit of three requests per minute.
+
+After manual GitHub Actions **Deploy Gooby to Cloudflare** from `main`, sign in as the owner and click **Test e-postası gönder** once. The resulting status means SMTP2GO accepted the message, not that it reached Inbox; verify SMTP2GO Reports → Activity and spam folder separately.
+
+Do not copy SMTP2GO API keys into public GitHub, issues, screenshots, or chat. On this deployment `keep_vars: true` preserves the existing Cloudflare secrets and sender address; no extra Wrangler values should be hardcoded.
+
 Mail events are queued transactionally by PostgreSQL:
 - `order_received`: new order was created; **never says it was paid**.
 - `payment_confirmed`: only after a verified payment is stored as `paid`.
