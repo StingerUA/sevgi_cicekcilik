@@ -26,6 +26,7 @@ export default function AuthPanel({onDone=()=>{}}:{onDone?:()=>void}){
   setGoogleBusy(true);
   setMessage('');
   try{
+   if(/^\/(toptan|wholesale)\/?$/.test(location.pathname))sessionStorage.setItem('gooby-auth-return','/toptan');
    const {data,error}=await live.client.auth.signInWithOAuth({
     provider:'google',
     options:{

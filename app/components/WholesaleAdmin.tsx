@@ -1,0 +1,39 @@
+'use client';
+import {useState} from 'react';
+import {Building2,Plus,Trash2,RefreshCw,Check} from 'lucide-react';
+import {useStore} from '../../lib/store';
+import {type Order,money} from '../../lib/catalog';
+import {type WholesaleRule,type BusinessAccount,businessStatus,businessTypes} from '../../lib/wholesale';
+import {Empty} from './UI';
+
+export function WholesalePriceEditor({rule,onChange}:{rule:WholesaleRule|undefined;onChange:(r:WholesaleRule)=>void}){
+ const r=rule||{enabled:false,minimum:1,step:1,tiers:[{minQuantity:1,price:0}]};
+ return <section className="wholesale-price-editor"><label className="checkbox"><input type="checkbox" checked={r.enabled} onChange={e=>onChange({...r,enabled:e.target.checked,tiers:e.target.checked?(r.tiers.length?r.tiers:[{minQuantity:r.minimum,price:0}]):r.tiers.filter(t=>t.price>0)})}/> Bu birim için toptan satışı aç</label>{r.enabled&&<><p className="muted">Perakende ve toptan satış aynı stoğu kullanır. Miktar, yukarıdaki birim adedidir: birim 1 kg ise 50 adet = 50 kg. Ulaşılan kademenin fiyatı sipariş satırının tamamına uygulanır.</p><div className="form-grid"><label>Minimum miktar<input type="number" min="1" max="1000000" step="1" required value={r.minimum} onChange={e=>onChange({...r,minimum:Number(e.target.value)})}/></label><label>Miktar artış adımı<input type="number" min="1" max="1000000" step="1" required value={r.step} onChange={e=>onChange({...r,step:Number(e.target.value)})}/></label></div><h4>Toptan fiyat kademeleri</h4>{r.tiers.map((t,i)=><div className="wholesale-tier-edit" key={i}><label>En az (birim)<input type="number" min={r.minimum} max="1000000" step={r.step} required value={t.minQuantity} onChange={e=>onChange({...r,tiers:r.tiers.map((x,n)=>n===i?{...x,minQuantity:Number(e.target.value)}:x)})}/></label><label>Birim fiyatı (TL)<input type="number" min="0.01" max="1000000" step="0.01" required value={t.price/100||''} onChange={e=>onChange({...r,tiers:r.tiers.map((x,n)=>n===i?{...x,price:Math.round(Number(e.target.value)*100)}:x)})}/></label><button type="button" className="icon-btn" aria-label={`Fiyat kademesi ${i+1} kaldır`} disabled={r.tiers.length===1} onClick={()=>onChange({...r,tiers:r.tiers.filter((_,n)=>n!==i)})}><Trash2 size={16}/></button></div>)}<button type="button" className="text-button" disabled={r.tiers.length>=20} onClick={()=>onChange({...r,tiers:[...r.tiers,{minQuantity:Math.max(r.minimum,...r.tiers.map(t=>t.minQuantity))+r.step,price:0}]})}><Plus size={16}/> Fiyat kademesi ekle</button><p className="muted">İlk kademe minimum miktardan başlamalı. Artan miktarlarda birim fiyatı aynı kalabilir veya düşebilir.</p></>}</section>;
+}
+
+export default function WholesaleAccounts(){
+ const {store,live,toast}=useStore();const [search,setSearch]=useState(''),[filter,setFilter]=useState('all');const [busy,setBusy]=useState(''),[error,setError]=useState('');
+ const allowed=live&&['owner','manager'].includes(live.role||'');
+ const accounts=(store.wholesale?.accounts||[]).filter(a=>(filter==='all'||a.status===filter)&&(a.profile.companyName+' '+a.profile.contactName+' '+a.email).toLocaleLowerCase('tr-TR').includes(search.toLocaleLowerCase('tr-TR')));
+ async function review(a:BusinessAccount,status:'approved'|'rejected'|'suspended'){
+  if(!allowed||busy)return;
+  if(!window.confirm(a.profile.companyName+' işletmesinin durumu «'+businessStatus[status]+'» olarak değiştirilsin mi?'))return;
+  setBusy(a.userId);setError('');
+  try{await live.command('wholesale.review',{userId:a.userId,status,revision:a.revision});await live.refresh();toast('İşletme durumu güncellendi.');}
+  catch(e){setError((e as Error).message);}finally{setBusy('');}
+ }
+ if(!allowed)return <section className="admin-panel wholesale-panel"><p>İşletme başvurularını yalnızca mağaza sahibi ve yöneticiler inceleyebilir.</p></section>;
+ return <><div className="admin-title"><div><h1>Toptan müşteriler</h1><p>İşletme bilgilerini kontrol edin, toptan fiyat ve sipariş erişimini yönetin.</p></div><button className="outline" onClick={()=>live.refresh().catch(e=>setError(e.message))}><RefreshCw size={16}/> Yenile</button></div><section className="admin-panel"><div className="table-toolbar"><input aria-label="İşletme ara" placeholder="İşletme veya e-posta ara…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="İşletme durumu" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Tüm başvurular</option>{Object.entries(businessStatus).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select><span>{accounts.length} işletme</span></div><div className="wholesale-admin-accounts">{accounts.length?accounts.map(a=><article className="wholesale-account-card" key={a.userId}><div className="section-heading"><h2>{a.profile.companyName}</h2><span className="status-badge">{businessStatus[a.status]}</span></div><p>{businessTypes.find(t=>t.id===a.profile.businessType)?.name} · {a.profile.contactName}</p><p>{a.email}<br/>{a.profile.phone}</p><dl><dt>Vergi bilgileri</dt><dd>{a.profile.taxOffice} · {a.profile.taxNumber}</dd><dt>Fatura adresi</dt><dd>{a.profile.invoiceAddress}</dd><dt>Güncellendi</dt><dd>{new Date(a.updatedAt).toLocaleString('tr-TR')}</dd></dl><div className="button-group">{a.status!=='approved'&&<button className="primary" disabled={!!busy} onClick={()=>review(a,'approved')}><Check size={16}/> Onayla</button>}{a.status==='pending'&&<button className="outline" disabled={!!busy} onClick={()=>review(a,'rejected')}>Reddet</button>}{a.status==='approved'&&<button className="outline" disabled={!!busy} onClick={()=>review(a,'suspended')}>Erişimi askıya al</button>}</div></article>):<Empty icon={<Building2/>} title="İşletme başvurusu bulunamadı" description="/toptan sayfasından yapılan işletme başvuruları burada görünür."/>}</div>{error&&<p className="form-error" role="alert">{error}</p>}<p className="wholesale-admin-footnote">İşletme bilgileri değişirse başvuru yeniden onaya alınır. Erişimi askıya almak mevcut siparişleri iptal etmez.</p></section></>;
+}
+
+export function WholesaleOrderInfo({order}:{order:Order}){
+ const {live,toast}=useStore();const [reference,setReference]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ if(order.channel!=='wholesale')return null;
+ const p=order.business;
+ async function confirmPayment(){
+  if(!live||busy||reference.trim().length<6)return;
+  if(!window.confirm(money(order.total)+' tutarındaki havalenin banka hesabına geçtiğini kontrol ettiniz mi? Bu işlem ödeme almaz; siparişi ödenmiş olarak kaydeder.'))return;
+  setBusy(true);setError('');try{await live.command('wholesale.payment.confirm',{id:order.id,reference:reference.trim()});await live.refresh();toast('Havale alındı olarak kaydedildi.');}catch(e){setError((e as Error).message);}finally{setBusy(false);}
+ }
+ return <section className="wholesale-order-business"><span className="tag">Toptan / EDT</span>{p&&<><h3>{p.companyName}</h3><p>{p.taxOffice} · {p.taxNumber}<br/>{p.invoiceAddress}</p><small>Yetkili: {p.contactName} · {p.phone}</small></>}{order.paymentStatus==='awaiting_transfer'&&<div className="form-stack"><p>Havale bekleniyor. Stok bu sipariş için ayrıldı. Ödeme gelmeyecekse siparişi iptal ederek stoğu serbest bırakın.</p>{live&&['owner','manager'].includes(live.role||'')&&<><label>Banka işlem / dekont referansı<input value={reference} onChange={e=>setReference(e.target.value)} minLength={6} maxLength={200} placeholder="Kontrol edilen banka işlem referansı"/></label><button className="outline" disabled={busy||reference.trim().length<6} onClick={confirmPayment}>{busy?'Kaydediliyor…':'Havaleyi aldım — ödemeyi onayla'}</button></>}{error&&<p className="form-error" role="alert">{error}</p>}</div>}{order.paymentStatus==='refund_pending'&&<p className="form-error">Havale iadesini banka üzerinden ayrıca gerçekleştirin. Bu ekran para transferi yapmaz.</p>}</section>;
+}
