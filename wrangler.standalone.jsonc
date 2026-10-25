@@ -28,8 +28,8 @@
   },
   "keep_vars": true,
   "vars": {
-    "PAYMENT_MODE": "disabled",
-    "SALES_ENABLED": "false",
+    "PAYMENT_PROVIDER": "paytr",
+    "PAYTR_MERCHANT_ID": "766630",
     "EMAIL_NOTIFICATIONS_ENABLED": "false",
     "MARKETING_EMAIL_ENABLED": "true"
   }

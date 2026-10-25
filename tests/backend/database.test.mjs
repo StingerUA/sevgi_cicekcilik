@@ -226,3 +226,17 @@ test('marketing data is private from browser roles',async()=>{
  await assert.rejects(sql('select * from private.marketing_subscriptions'),/permission denied/);
  await assert.rejects(run('gooby_marketing_launch',[A,'test','twelve chars']),/permission denied/);
 });
+
+for(const net of [74999,75000,75001])test(`server delivery threshold at ${net} kuruş after coupon`,async()=>{
+ const settings=(await run('gooby_snapshot',[null,false])).delivery;
+ assert.equal(settings.freeOver,75000);
+ await sql("update public.variants set price=$1 where product_id='cheese'",[net+10000]);
+ await command(A,'campaign.save',{id:'boundary',name:'Boundary',description:'',code:'NET',amount:10000,min:20000,active:true,firstOrderOnly:false});
+ const {order}=await reserve(U,crypto.randomUUID(),{...data(1),coupon:'NET',expectedTotal:net+(net<75000?4900:0)});
+ assert.equal(order.delivery,net<75000?4900:0);assert.equal(order.total,net+order.delivery);
+});
+test('wholesale delivery uses the same 750 TL server threshold',async()=>{
+ await setupWholesale(200,{variants:[{id:'standard',label:'1 kg',price:50000,stock:200,wholesale:{enabled:true,minimum:1,step:1,tiers:[{minQuantity:1,price:37500}]}}]});await approveBusiness();
+ const one=await reserveBulk(U,crypto.randomUUID(),{...bulkData(1),expectedTotal:42400});assert.equal(one.order.delivery,4900);
+ const two=await reserveBulk(U,crypto.randomUUID(),{...bulkData(2),expectedTotal:75000});assert.equal(two.order.delivery,0);
+});

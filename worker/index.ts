@@ -1,12 +1,14 @@
 import {z} from 'zod';
 import {commands,checkout,wholesaleCheckout,type Env,type PaymentRecord} from './contracts';
 import {rpc,authenticate,json,readJSON,readBytes,configured,requireConfig,HttpError,sameOrigin} from './db';
-import {initialize,reconcile,verifyWebhook,requirePayments} from './iyzico';
+import {reconcile,verifyWebhook} from './iyzico';
+import {initializePayment,reconcilePayment,requirePayments,paymentProvider,paymentsReady,validateIdentity,resumePaymentUrl} from './payment-provider';
+import {isPaytr,paytrCallback,paytrReturn} from './paytr';
 import {drainTransactionalMail,drainMarketingMail,mailTestReady,marketingMailEnabled,sendTestEmail,sendDemoEmail} from './mailer';
 const cache=()=> (caches as CacheStorage&{default:Cache}).default;
 async function handle(request:Request,env:Env,ctx:ExecutionContext){
  const url=new URL(request.url),path=url.pathname;
- if(path==='/api/config'&&request.method==='GET')return json({configured:configured(env),supabaseUrl:env.SUPABASE_URL||'',supabaseKey:env.SUPABASE_ANON_KEY||'',paymentMode:env.PAYMENT_MODE||'disabled',salesEnabled:env.SALES_ENABLED==='true',termsUrl:env.TERMS_URL||'',privacyUrl:env.PRIVACY_URL||'',merchantName:env.MERCHANT_NAME||'',emailNotificationsEnabled:env.EMAIL_NOTIFICATIONS_ENABLED==='true'&&mailTestReady(env),emailTestReady:mailTestReady(env),marketingEmailEnabled:marketingMailEnabled(env)});
+ if(path==='/api/config'&&request.method==='GET')return json({configured:configured(env),supabaseUrl:env.SUPABASE_URL||'',supabaseKey:env.SUPABASE_ANON_KEY||'',paymentMode:env.PAYMENT_MODE||'disabled',paymentProvider:paymentProvider(env),paymentsReady:paymentsReady(env),salesEnabled:env.SALES_ENABLED==='true',termsUrl:env.TERMS_URL||'',privacyUrl:env.PRIVACY_URL||'',merchantName:env.MERCHANT_NAME||'',emailNotificationsEnabled:env.EMAIL_NOTIFICATIONS_ENABLED==='true'&&mailTestReady(env),emailTestReady:mailTestReady(env),marketingEmailEnabled:marketingMailEnabled(env)});
  if(path==='/api/health'&&request.method==='GET'){
   if(!configured(env))return json({status:'setup_required',database:'not_configured'},503);
   try{await rpc(env,'gooby_snapshot',{p_user:null,p_admin:false});return json({status:'ok',database:'connected'});}catch(e){return json({status:'degraded',database:'unavailable',reason:e instanceof HttpError?e.message:'Veri hizmeti yanıt vermedi.'},503);}
@@ -25,8 +27,8 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
   const snapshot=await rpc<{orders:PaymentRecord['order'][]}>(env,'gooby_snapshot',{p_user:user.id,p_admin:false});
   const order=snapshot.orders.find(o=>o.id===orderId);if(!order)throw new HttpError(404,'Sipariş bulunamadı.');
   const record=await rpc<PaymentRecord|null>(env,'gooby_order_payment',{p_order:orderId});if(!record)throw new HttpError(404,'Ödeme bulunamadı.');
-  try{await reconcile(env,record);}catch{/* Preserve stored state and allow a safe retry. */}
-  const refreshed=await rpc<PaymentRecord>(env,'gooby_order_payment',{p_order:orderId});return json({paymentStatus:refreshed.order.paymentStatus,url:refreshed.order.paymentStatus==='pending'&&Date.parse(refreshed.order.expiresAt)>Date.now()?refreshed.payment.checkout_url:null});
+  try{await reconcilePayment(env,record);}catch{/* Preserve stored state and allow a safe retry. */}
+  const refreshed=await rpc<PaymentRecord>(env,'gooby_order_payment',{p_order:orderId});return json({paymentStatus:refreshed.order.paymentStatus,provider:isPaytr(refreshed)?'paytr':'iyzico',url:refreshed.order.paymentStatus==='pending'&&Date.parse(refreshed.order.expiresAt)>Date.now()?refreshed.payment.checkout_url:null});
  }
  if(path==='/api/email/test'&&request.method==='POST'){
   sameOrigin(request,env);
@@ -87,12 +89,14 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
  }
  if(path==='/api/checkout'&&request.method==='POST'){
   sameOrigin(request,env);const user=await authenticate(request,env);requirePayments(env);const input=checkout.parse(await readJSON(request));
-  // Identity is required by the provider, sent directly and never stored/logged.
-  const {key,identityNumber,consent,...data}=input;
+  // Only the legacy iyzico adapter requires identity. Never store or log it.
+  const {key,identityNumber,consent,...data}=input;validateIdentity(env,identityNumber);
   const reserved=await rpc<{created:boolean;order:PaymentRecord['order'];checkoutUrl?:string}>(env,'gooby_reserve',{p_user:user.id,p_key:key,p_data:data,p_test:env.PAYMENT_MODE==='sandbox'});
-  if(!reserved.created){if(reserved.order.paymentStatus!=='pending')return json({orderId:reserved.order.id,paymentStatus:reserved.order.paymentStatus});if(reserved.checkoutUrl)return json({orderId:reserved.order.id,url:reserved.checkoutUrl});throw new HttpError(409,'Ödeme başlatılıyor. Yeni sipariş açmadan siparişlerinizi kontrol edin.');}
-  const paymentUrl=await initialize(env,reserved.order,user,identityNumber,request.headers.get('CF-Connecting-IP')||'');return json({orderId:reserved.order.id,url:paymentUrl});
+  if(!reserved.created){if(reserved.order.paymentStatus!=='pending')return json({orderId:reserved.order.id,paymentStatus:reserved.order.paymentStatus});if(reserved.checkoutUrl)return json({orderId:reserved.order.id,url:resumePaymentUrl(reserved.checkoutUrl,reserved.order.id)});throw new HttpError(409,'Ödeme başlatılıyor. Yeni sipariş açmadan siparişlerinizi kontrol edin.');}
+  const paymentUrl=await initializePayment(env,reserved.order,user,identityNumber,request.headers.get('CF-Connecting-IP')||'');return json({orderId:reserved.order.id,url:paymentUrl});
  }
+ if(path==='/api/payments/paytr/callback'&&request.method==='POST'){requireConfig(env);return paytrCallback(request,env);}
+ if(path==='/api/payments/paytr/return'&&request.method==='GET')return paytrReturn(z.string().uuid().parse(url.searchParams.get('order')));
  if(path==='/api/payments/callback'&&request.method==='POST'){
   requireConfig(env);const raw=new TextDecoder().decode(await readBytes(request,8192));const token=z.string().min(8).max(500).parse(new URLSearchParams(raw).get('token'));const orderId=z.string().uuid().parse(url.searchParams.get('order'));
   const record=await rpc<PaymentRecord|null>(env,'gooby_payment_lookup',{p_token:token,p_order:orderId});if(!record||record.order.id!==orderId)throw new HttpError(404,'Ödeme bulunamadı.');await reconcile(env,record,token);
@@ -110,9 +114,9 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
   const key=path.slice(7);if(!/^[a-zA-Z0-9_-]+\.(jpg|png|webp)$/.test(key)||!env.GOOBY_MEDIA)return new Response('Not found',{status:404});const cached=await cache().match(request);if(cached)return cached;const obj=await env.GOOBY_MEDIA.get(key);if(!obj)return new Response('Not found',{status:404});const headers=new Headers();obj.writeHttpMetadata(headers);headers.set('ETag',obj.httpEtag);headers.set('X-Content-Type-Options','nosniff');const response=new Response(obj.body,{headers});ctx.waitUntil(cache().put(request,response.clone()));return response;
  }
  if(path.startsWith('/api/'))return json({error:'Bulunamadı.'},404);
- const response=await env.ASSETS.fetch(request);const headers=new Headers(response.headers);headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','strict-origin-when-cross-origin');headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=(self)');headers.set('Content-Security-Policy',`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' ${env.SUPABASE_URL||''}; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`);return new Response(response.body,{status:response.status,headers});
+ const response=await env.ASSETS.fetch(request);const headers=new Headers(response.headers);headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','strict-origin-when-cross-origin');headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=(self)');headers.set('Content-Security-Policy',`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' ${env.SUPABASE_URL||''}; font-src 'self'; frame-src https://www.paytr.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`);return new Response(response.body,{status:response.status,headers});
 }
 export default {
  async fetch(request:Request,env:Env,ctx:ExecutionContext){try{return await handle(request,env,ctx);}catch(e){if(e instanceof z.ZodError)return json({error:'Bilgilerinizi kontrol edin.',details:e.issues.map(x=>({field:x.path.join('.'),message:x.message}))},400);if(e instanceof HttpError)return json({error:e.message},e.status);console.error('gooby_request_failed',{path:new URL(request.url).pathname,error:e instanceof Error?e.name:'UnknownError'});return json({error:'İşlem tamamlanamadı. Sipariş durumunuzu kontrol edin ve tekrar deneyin.'},503);}},
- async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){if(!configured(env))return;ctx.waitUntil(drainTransactionalMail(env).catch(()=>console.error('gooby_mail_batch_failed')));ctx.waitUntil(drainMarketingMail(env).catch(()=>console.error('gooby_marketing_batch_failed')));ctx.waitUntil((async()=>{const records=await rpc<PaymentRecord[]>(env,'gooby_pending_payments');for(const record of records){try{await reconcile(env,record);await rpc(env,'gooby_payment',{p_action:'expire',p_data:{orderId:record.order.id}});}catch{console.error('gooby_reconciliation_pending',{orderId:record.order.id});}finally{await rpc(env,'gooby_payment',{p_action:'touch',p_data:{orderId:record.order.id}});}}})());}
+ async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){if(!configured(env))return;ctx.waitUntil(drainTransactionalMail(env).catch(()=>console.error('gooby_mail_batch_failed')));ctx.waitUntil(drainMarketingMail(env).catch(()=>console.error('gooby_marketing_batch_failed')));ctx.waitUntil((async()=>{const records=await rpc<PaymentRecord[]>(env,'gooby_pending_payments');for(const record of records){try{await reconcilePayment(env,record);await rpc(env,'gooby_payment',{p_action:'expire',p_data:{orderId:record.order.id}});}catch{console.error('gooby_reconciliation_pending',{orderId:record.order.id});}finally{await rpc(env,'gooby_payment',{p_action:'touch',p_data:{orderId:record.order.id}});}}})());}
 };
