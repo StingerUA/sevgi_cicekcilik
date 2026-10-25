@@ -16,6 +16,8 @@
     "build:standalone": "vite build --config vite.standalone.config.ts",
     "deploy:cloudflare": "wrangler deploy --config wrangler.standalone.jsonc",
     "check": "tsc --noEmit",
+    "check:config": "node scripts/deploy-check.mjs",
+    "verify:deployment": "node scripts/verify-deployment.mjs",
     "test:backend": "node scripts/test-backend.mjs",
     "db:push": "supabase db push",
     "db:link": "supabase link"

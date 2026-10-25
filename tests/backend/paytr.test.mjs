@@ -30,4 +30,16 @@ test('failure notification accepts zero charged amount and returns stock once',a
 test('database errors are not acknowledged so PayTR can retry',async()=>{database(record,{failWrite:true});const r=await callback();assert.equal(r.status,503);assert.notEqual(await r.text(),'OK');});
 test('PayTR browser return never settles or displays a claimed payment result',async()=>{globalThis.fetch=()=>{throw new Error('no DB on return');};const r=await worker.fetch(new Request(env.APP_ORIGIN+'/api/payments/paytr/return?order='+order.id),env,{});assert.equal(r.status,200);const html=await r.text();assert.match(html,/target="_top"/);assert.doesNotMatch(html,/Ödendi|Ödeme başarılı/);});
 test('public config reports readiness without leaking merchant secrets',async()=>{const r=await worker.fetch(new Request(env.APP_ORIGIN+'/api/config'),env,{});const c=await r.json();assert.equal(c.paymentProvider,'paytr');assert.equal(c.paymentsReady,true);assert.equal(JSON.stringify(c).includes('test-salt'),false);const disabled=await worker.fetch(new Request(env.APP_ORIGIN+'/api/config'),{...env,PAYTR_MERCHANT_KEY:undefined},{});assert.equal((await disabled.json()).paymentsReady,false);});
-test('payment iframe origin is allowed but the app itself cannot be framed',async()=>{const r=await worker.fetch(new Request(env.APP_ORIGIN+'/odeme'),{...env,ASSETS:{fetch:async()=>new Response('app')}},{});assert.match(r.headers.get('Content-Security-Policy'),/frame-src https:\/\/www.paytr.com;/);assert.match(r.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);});
+test('PayTR and its same-origin return can load in the payment frame while the app cannot be framed',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const staticHeaders=await readFile('standalone/_headers','utf8');
+ const r=await worker.fetch(new Request(env.APP_ORIGIN+'/odeme'),{...env,ASSETS:{fetch:async()=>new Response('app')}},{});
+ for(const policy of [staticHeaders,r.headers.get('Content-Security-Policy')]){
+  const sources=policy.match(/frame-src ([^;]+);/)[1].split(/\s+/);
+  assert.deepEqual(sources,["'self'",'https://www.paytr.com']);
+  assert.match(policy,/frame-ancestors 'none'/);
+ }
+ const returned=await worker.fetch(new Request(env.APP_ORIGIN+'/api/payments/paytr/return?order='+order.id),env,{});
+ assert.match(returned.headers.get('Content-Security-Policy'),/frame-ancestors 'self' https:\/\/www.paytr.com/);
+ assert.equal(returned.headers.get('X-Frame-Options'),null);
+});

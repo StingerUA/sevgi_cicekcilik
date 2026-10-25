@@ -1,6 +1,6 @@
 # Gooby — acceptance and operating notes
 
-Implementation is ready for integration testing; external deployment, SMTP, R2 and merchant sandbox credentials are not provisioned by this code. Do not enable live checkout based only on local tests.
+The deployed retail provider is PayTR; wholesale keeps bank transfer. Follow [PAYTR.md](PAYTR.md) for current setup and the Russian/Turkish merchant handoff. Cloudflare, Supabase and R2 are already provisioned. PayTR credentials and merchant acceptance remain pending; local tests do not activate live checkout.
 
 ## Automated checks
 
@@ -18,16 +18,16 @@ Implementation is ready for integration testing; external deployment, SMTP, R2 a
 - late successful payment flagged for refund, not fulfilled;
 - account deletion request is recorded, not falsely presented as completed deletion.
 
-Payment tests verify IYZWSv2 HMAC primitives, response signatures, HPP V3 webhook validation, exact decimal conversion, approved redirect hosts and sensitive-field minimization. API tests verify missing sessions, cross-origin writes and unconfigured checkout fail closed.
+PayTR tests verify single-payment token requests, signed callbacks, exact amounts, duplicate handling and browser-return isolation. Legacy iyzico tests verify IYZWSv2 HMAC primitives, response signatures, HPP V3 webhook validation, exact decimal conversion, approved redirect hosts and sensitive-field minimization. API tests verify missing sessions, cross-origin writes and unconfigured checkout fail closed.
 
-PGlite serializes local connections. Concurrent requests are exercised, but this is not a true multi-connection PostgreSQL load test. Before launch, repeat competing-checkout tests on the dedicated Supabase project. No browser QA was available in the managed Sites environment; conduct desktop/mobile browser acceptance after deployment.
+PGlite serializes local connections. Concurrent requests are exercised, but this is not a true multi-connection PostgreSQL load test. Before launch, repeat competing-checkout tests on the dedicated Supabase project. Repeat desktop/mobile payment acceptance with the merchant sandbox before enabling real payments.
 
 ## Required real-service acceptance
 
 1. Create two verified buyers and one owner. Confirm buyer B cannot retrieve buyer A's addresses, orders or support data; unprivileged `/admin` must show access denial. Direct browser RPC/write attempts must fail.
 2. Use a one-item stock balance; submit competing checkouts from two browsers. Exactly one reservation may succeed. Double-click and retry after a network interruption with the same key: one order, one payment session.
 3. Confirm sandbox success, declined card, cancelled checkout, abandoned checkout, callback retry, webhook retry and duplicate notifications. Payment signature, token, amount, currency and order ID mismatches must never produce `paid`.
-4. Confirm `fraudStatus=0` stays in review. A review order must not progress to preparation. Check that scheduled reconciliation and the webhook are active.
+4. For PayTR, confirm the signed callback is received and acknowledged with exactly `OK`; a browser return must not mark the order paid. For historical iyzico orders, `fraudStatus=0` must stay in review. Check scheduled expiry/reconciliation is active.
 5. Abandon an unpaid order until expiry. Stock must return once. A delayed valid success must become `refund_pending` without fulfilment.
 6. Edit a product in another tab during checkout. Saving an old product revision must fail rather than restore outdated stock. Confirm current server price is displayed for renewed consent.
 7. Confirm email verification, password reset, logout and account changes on two devices. Set up production SMTP before general signup. Ensure password-reset return URL exactly matches Auth configuration.
@@ -37,7 +37,7 @@ PGlite serializes local connections. Concurrent requests are exercised, but this
 
 ## Refunds and account deletion
 
-This release does not send automated refund API calls. Cancelling an order marks a paid or reviewed payment `refund_pending`; an authorized merchant operator performs the actual refund in iyzico and reconciles its references. The UI does not claim the money was refunded. Automatic refund status synchronization is a future integration. Retain payment/transaction references for support.
+This release does not send automated refund API calls. Cancelling an order marks a paid or reviewed payment `refund_pending`; an authorized merchant operator performs the actual refund in the original payment provider’s merchant panel (PayTR for new card orders) and reconciles its references. The UI does not claim the money was refunded. Automatic refund status synchronization is a future integration. Retain payment/transaction references for support.
 
 Deletion requests create both a dedicated record and an admin support ticket. Closing the ticket does not delete the Auth account. An authorized operator must review open orders and retention requirements, then perform the agreed data deletion/anonymization. No legal retention period is hard-coded or assumed.
 
@@ -48,7 +48,7 @@ Deletion requests create both a dedicated record and an admin support ticket. Cl
 - The catalogue snapshot is bounded at 1,000 products; order history supports pages of 100. Support panel shows the most recent 100 tickets. Large catalogues or high support volume need further pagination/search work.
 - Public catalogue cache: 30 seconds. Customer/admin API responses: no-store. Payment totals are always rechecked on the server.
 - Read/write auth request volume, Worker CPU, database size, egress and storage should be monitored in their respective dashboards. A successful local build does not establish capacity for 1,000 simultaneous users.
-- Realtime subscriptions, Supabase Edge Functions, SMS and marketing mail delivery are not used. Preference flags are stored but do not send messages.
+- Realtime subscriptions, Supabase Edge Functions and SMS are not used. Transactional and marketing email have independent server-side enablement flags and must be reviewed separately from payment activation.
 - R2 images are referenced by URL; no binary product photos in PostgreSQL. Deleting a photo from a product does not automatically erase its R2 object. Periodically review unreferenced media before deleting it.
 - Audit records retain action type and object ID, not complete payment payloads. No raw card data or buyer identity number is stored. Only provider payment/transaction references needed for reconciliation are persisted.
 

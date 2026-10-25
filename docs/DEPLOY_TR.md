@@ -1,5 +1,7 @@
 # Gooby — GitHub, Cloudflare ve Supabase kurulumu
 
+> **25 Ekim 2026 güncellemesi:** güncel sağlayıcı PayTR; tüm kart ödemeleri tek çekim, taksitsizdir. Bağlantı ve açılış için [PAYTR.md](PAYTR.md) dosyasını kullanın. Aşağıdaki iyzico bölümleri eski entegrasyonu ve geçmiş ödemelerini anlatır. Supabase, R2 ve Worker zaten kuruludur; yeniden oluşturmayın. İndirim sonrası 750 TL ve üzeri siparişlerde teslimat ücretsizdir.
+
 Hazırlık tarihi: 19 Ekim 2026. Kaynak depo: `StingerUA/gooby`.
 
 **20 Ekim 2026 durumu:** etkin Supabase projesi `gooby-eu` (`zjbhktwyjkataxgtsvta`), Ireland (`eu-west-1`) oluşturuldu ve SQL göçü uygulandı. Eski Sydney projesi duraklatıldı. `gooby-market` Worker GitHub Actions ile yayımlandı, `gooby-media` R2 bağlandı. Gizli değişkenlerin değerleri uzaktan okunamadığından yeni projeye ait oldukları doğrulanmalıdır. Proje oluşturmayı veya SQL göçünü tekrarlamayın. Auth URL/SMTP, ilk mağaza sahibi ve iyzico sandbox testleri beklemededir. Gerçek satışlar kapalıdır.
