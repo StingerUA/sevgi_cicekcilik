@@ -2,7 +2,7 @@ import {createClient,type SupabaseClient,type Session} from '@supabase/supabase-
 import {useState,useEffect,useRef,useCallback,type ReactNode} from 'react';
 import {StoreContext,type StoreValue} from '../lib/store';
 import {initialStore,type Store,type Product} from '../lib/catalog';
-export type LiveConfig={configured:boolean;supabaseUrl:string;supabaseKey:string;paymentMode:string;salesEnabled:boolean;termsUrl:string;privacyUrl:string;merchantName:string;emailNotificationsEnabled?:boolean;emailTestReady?:boolean;marketingEmailEnabled?:boolean};
+export type LiveConfig={configured:boolean;supabaseUrl:string;supabaseKey:string;paymentMode:string;paymentProvider?:'paytr'|'iyzico';paymentsReady?:boolean;salesEnabled:boolean;termsUrl:string;privacyUrl:string;merchantName:string;emailNotificationsEnabled?:boolean;emailTestReady?:boolean;marketingEmailEnabled?:boolean};
 export type LiveContext={user:{id:string;email:string}|null;role:string|null;client:SupabaseClient;config:LiveConfig;refresh:()=>Promise<void>;signOut:()=>Promise<void>;loadOlderOrders:()=>Promise<void>;command:(action:string,data:unknown)=>Promise<void>;upload:(file:File)=>Promise<string>;wholesaleCheckout:(data:Record<string,unknown>)=>Promise<{orderId:string;paymentStatus:string}>;checkout:(data:Record<string,unknown>)=>Promise<{url?:string;orderId:string;paymentStatus?:string}>};
 type Snapshot={wholesale?:Store['wholesale'];products:Product[];campaigns:Store['campaigns'];delivery:Store['delivery'];orders:Store['orders'];tickets:Store['tickets'];role:string|null;user:LiveContext['user'];customer:Partial<Pick<Store,'addresses'|'favorites'|'profile'|'preferences'>>|null;marketingSubscribed?:boolean};
 const blank=():Store=>({...structuredClone(initialStore),products:[],campaigns:[]});
