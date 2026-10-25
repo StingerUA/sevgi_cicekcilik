@@ -12,6 +12,15 @@ const data=(quantity=2)=>({cart:[{productId:'cheese',variantId:'standard',quanti
 const reserve=(u=U,k=crypto.randomUUID(),d=data())=>run('gooby_reserve',[u,k,JSON.stringify(d),true]);
 const payment=(action,data)=>run('gooby_payment',[action,JSON.stringify(data)]);
 const stock=async()=>Number((await sql("select stock from public.variants where product_id='cheese'")).rows[0].stock);
+const business={companyName:'Test Restaurant',businessType:'restaurant',taxNumber:'1234567890',taxOffice:'Efeler',contactName:'Test Buyer',phone:'05310000000',invoiceAddress:'Test invoice address 10, Efeler'};
+const wholesaleRule={enabled:true,minimum:10,step:1,tiers:[{minQuantity:10,price:20000},{minQuantity:50,price:17000}]};
+const setupWholesale=async(stockAmount=200,overrides={})=>{
+ const current=(await run('gooby_snapshot',[A,true])).products.find(p=>p.id==='cheese');
+ await command(A,'product.save',{...product(stockAmount),revision:current.revision,variants:[{id:'standard',label:'1 kg',price:50000,stock:stockAmount,wholesale:wholesaleRule}],...overrides});
+};
+const approveBusiness=async(u=U)=>{await command(u,'wholesale.apply',{profile:business,revision:0});await command(A,'wholesale.review',{userId:u,status:'approved',revision:1});};
+const bulkData=(quantity=50)=>({cart:[{productId:'cheese',variantId:'standard',quantity}],addressId:addr.id,note:'',expectedTotal:quantity*(quantity>=50?17000:20000)});
+const reserveBulk=(u=U,k=crypto.randomUUID(),d=bulkData())=>run('gooby_wholesale_reserve',[u,k,JSON.stringify(d)]);
 const settled=async()=>{const {order}=await reserve();await payment('attach',{orderId:order.id,token:'test-token',checkoutUrl:'https://sandbox-cpp.iyzipay.com/test'});await payment('settle',{orderId:order.id,token:'test-token',amount:order.total,currency:'TRY',paymentId:'p1',state:'paid'});return order;};
 before(async()=>{db=new PGlite();await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to anon,authenticated,service_role;grant execute on function auth.uid() to authenticated;`);const dir=new URL('../../supabase/migrations/',import.meta.url);for(const f of (await readdir(dir)).filter(x=>x.endsWith('.sql')).sort())await db.exec(await readFile(new URL(f,dir),'utf8'));});
 beforeEach(async()=>{await db.exec('reset role;truncate public.orders,public.tickets,public.customers,public.products,public.variants,public.campaigns,public.staff_members,public.deletion_requests,private.audit,private.request_limits,private.email_outbox,auth.users cascade;');await sql('insert into auth.users(id) values($1),($2),($3)',[U,V,A]);await sql("insert into public.staff_members values($1,'owner')",[A]);await command(A,'product.save',product());await command(U,'customer.save',{addresses:[addr]});await command(V,'customer.save',{addresses:[addr]});});
@@ -36,6 +45,105 @@ test('repeated failure notification does not double-restock',async()=>{const {or
 test('stale product edit cannot overwrite checkout stock changes',async()=>{await reserve();await assert.rejects(command(A,'product.save',{...product(),revision:1}),/Ürün değişti/);assert.equal(await stock(),8);});
 test('deletion request records intent without claiming account was deleted',async()=>{await command(U,'deletion.request',{});await command(U,'deletion.request',{});assert.equal((await sql('select * from public.deletion_requests')).rows.length,1);assert.equal((await sql('select * from auth.users where id=$1',[U])).rows.length,1);});
 test('staff catalogue role cannot change orders or see other buyers in snapshot',async()=>{await sql("insert into public.staff_members values($1,'catalog')",[V]);await reserve(U);const state=await run('gooby_snapshot',[V,true]);assert.equal(state.orders.length,0);await assert.rejects(command(V,'delivery.save',{fee:0,minimum:0,freeOver:10000,districts:['Efeler'],revision:1}),/Yönetici yetkisi/);});
+
+test('wholesale prices stay private until business approval; retail price remains 500 TL',async()=>{
+ await setupWholesale();
+ for(const u of [null,U]){const s=await run('gooby_snapshot',[u,false]);assert.equal(s.products[0].variants[0].price,50000);assert.equal(s.products[0].variants[0].wholesale,undefined);assert.deepEqual(s.wholesale.products,[]);assert.deepEqual(s.wholesale.accounts,[]);}
+ await command(U,'wholesale.apply',{profile:business,revision:0});
+ assert.deepEqual((await run('gooby_snapshot',[U,false])).wholesale.products,[]);
+ await command(A,'wholesale.review',{userId:U,status:'approved',revision:1});
+ const own=(await run('gooby_snapshot',[U,false])).wholesale;
+ assert.equal(own.products[0].variants[0].wholesale.tiers[1].price,17000);assert.equal(own.account.status,'approved');assert.equal(own.accounts.length,0);
+ assert.equal((await run('gooby_snapshot',[V,false])).wholesale.account,null);
+ await db.exec('set role anon');assert.equal((await sql('select data from public.products')).rows[0].data.variants,undefined);
+ await assert.rejects(sql('select * from private.wholesale_prices'),/permission denied/);
+ await assert.rejects(sql('select * from private.wholesale_accounts'),/permission denied/);
+ await assert.rejects(reserveBulk(),/permission denied/);
+});
+test('only managers approve business access and edits require fresh review',async()=>{
+ await command(U,'wholesale.apply',{profile:business,revision:0});
+ await assert.rejects(command(U,'wholesale.review',{userId:U,status:'approved',revision:1}),/Yönetici/);
+ await sql("insert into public.staff_members values($1,'catalog')",[V]);
+ await assert.rejects(command(V,'wholesale.review',{userId:U,status:'approved',revision:1}),/Yönetici/);
+ assert.equal((await run('gooby_snapshot',[V,true])).wholesale.accounts.length,0);
+ await command(A,'wholesale.review',{userId:U,status:'approved',revision:1});
+ await assert.rejects(command(A,'wholesale.review',{userId:U,status:'suspended',revision:1}),/Başvuru değişti/);
+ await assert.rejects(command(U,'wholesale.apply',{profile:business,revision:0}),/Başvuru değişti/);
+ await command(U,'wholesale.apply',{profile:{...business,companyName:'Updated Restaurant'},revision:2});
+ const state=(await run('gooby_snapshot',[U,false])).wholesale;
+ assert.equal(state.account.status,'pending');assert.equal(state.account.revision,3);assert.deepEqual(state.products,[]);
+});
+test('50 units of 1 kg use the 170 TL tier for the complete line and snapshot invoice details',async()=>{
+ await setupWholesale();await approveBusiness();
+ const {order}=await reserveBulk();assert.equal(order.total,850000);assert.equal(order.items[0].price,17000);assert.equal(order.items[0].unit,'1 kg');assert.equal(order.items[0].quantity,50);assert.equal(order.channel,'wholesale');assert.equal(order.paymentStatus,'awaiting_transfer');assert.equal(order.paymentMethod,'bank_transfer');assert.equal(order.test,false);assert.deepEqual(order.business,business);assert.equal(await stock(),150);
+ const second=await reserveBulk(U,crypto.randomUUID(),bulkData(49));assert.equal(second.order.items[0].price,20000);assert.equal(second.order.total,980000);
+ await command(U,'wholesale.apply',{profile:{...business,companyName:'Changed'},revision:2});
+ assert.equal((await run('gooby_snapshot',[U,false])).orders.find(o=>o.id===order.id).business.companyName,business.companyName);
+});
+test('pending, rejected and suspended businesses cannot reserve stock',async()=>{
+ await setupWholesale();await assert.rejects(reserveBulk(),/onaylı işletme/);
+ await command(U,'wholesale.apply',{profile:business,revision:0});await assert.rejects(reserveBulk(),/onaylı işletme/);
+ await command(A,'wholesale.review',{userId:U,status:'rejected',revision:1});await assert.rejects(reserveBulk(),/onaylı işletme/);
+ await command(A,'wholesale.review',{userId:U,status:'suspended',revision:2});await assert.rejects(reserveBulk(),/onaylı işletme/);
+ assert.equal(await stock(),200);
+});
+test('minimum, step, stock, address and stale wholesale total are enforced atomically',async()=>{
+ await setupWholesale(200,{variants:[{id:'standard',label:'1 kg',price:50000,stock:200,wholesale:{...wholesaleRule,step:5}}]});await approveBusiness();
+ for(const q of [1,11,49])await assert.rejects(reserveBulk(U,crypto.randomUUID(),bulkData(q)),/Minimum toptan/);
+ await assert.rejects(reserveBulk(U,crypto.randomUUID(),bulkData(250)),/Stok değişti/);
+ await assert.rejects(reserveBulk(U,crypto.randomUUID(),{...bulkData(),expectedTotal:1}),/Fiyat değişti/);
+ await assert.rejects(reserveBulk(U,crypto.randomUUID(),{...bulkData(),addressId:crypto.randomUUID()}),/Teslimat adresini/);
+ const d=bulkData();d.cart.push(d.cart[0]);await assert.rejects(reserveBulk(U,crypto.randomUUID(),d),/Tekrarlanan/);
+ assert.equal(await stock(),200);assert.equal((await sql('select count(*)::int n from public.orders')).rows[0].n,0);
+});
+test('shared stock cannot be oversold between retail and wholesale; retries reserve once',async()=>{
+ await setupWholesale(50);await approveBusiness();
+ const retail={...data(1),expectedTotal:54900};
+ const outcomes=await Promise.allSettled([reserve(U,crypto.randomUUID(),retail),reserveBulk()]);
+ assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1);assert.ok([0,49].includes(await stock()));
+});
+test('wholesale checkout is idempotent and cancellation restores stock once',async()=>{
+ await setupWholesale();await approveBusiness();const key=crypto.randomUUID();
+ const first=await reserveBulk(U,key),retry=await reserveBulk(U,key);assert.equal(first.order.id,retry.order.id);assert.equal(retry.created,false);assert.equal(await stock(),150);
+ await assert.rejects(reserveBulk(U,key,bulkData(49)),/farklı bir sepet/);
+ await assert.rejects(command(A,'order.status',{id:first.order.id,status:'Hazırlanıyor'}),/Ödeme onaylanmadan/);
+ await command(A,'order.status',{id:first.order.id,status:'İptal edildi'});await command(A,'order.status',{id:first.order.id,status:'İptal edildi'});assert.equal(await stock(),200);
+ await assert.rejects(command(A,'wholesale.payment.confirm',{id:first.order.id,reference:'bank-ref-123'}),/havale onaylanamaz/);
+ assert.equal((await reserveBulk(U,key)).created,false);assert.equal(await stock(),200);
+});
+test('bank payment confirmation requires a manager and reference; paid wholesale can be fulfilled',async()=>{
+ await setupWholesale();await approveBusiness();const {order}=await reserveBulk();
+ await assert.rejects(command(U,'wholesale.payment.confirm',{id:order.id,reference:'bank-ref-123'}),/Yönetici/);
+ await sql("insert into public.staff_members values($1,'fulfilment')",[V]);
+ await assert.rejects(command(V,'wholesale.payment.confirm',{id:order.id,reference:'bank-ref-123'}),/Yönetici/);
+ await assert.rejects(command(A,'wholesale.payment.confirm',{id:order.id,reference:'x'}),/referansı/);
+ await command(A,'wholesale.payment.confirm',{id:order.id,reference:'bank-ref-123'});await command(A,'wholesale.payment.confirm',{id:order.id,reference:'bank-ref-123'});
+ assert.equal((await run('gooby_snapshot',[U,false])).orders[0].paymentStatus,'paid');assert.equal(await stock(),150);
+ const details=(await sql('select details from private.payments where order_id=$1',[order.id])).rows[0].details;assert.equal(details.reference,'bank-ref-123');assert.equal(details.confirmedBy,A);
+ await command(V,'order.status',{id:order.id,status:'Hazırlanıyor'});await command(V,'order.status',{id:order.id,status:'İptal edildi'});
+ assert.equal(await stock(),200);assert.equal((await run('gooby_snapshot',[U,false])).orders[0].paymentStatus,'refund_pending');
+});
+test('wholesale-only products are hidden and unavailable in retail; historical rules survive old clients',async()=>{
+ await setupWholesale(200,{retailEnabled:false});await approveBusiness();
+ assert.equal((await run('gooby_snapshot',[null,false])).products.length,0);
+ await assert.rejects(reserve(U,crypto.randomUUID(),{...data(1),expectedTotal:54900}),/Stok değişti/);
+ await db.exec('set role anon');assert.equal((await sql('select * from public.products')).rows.length,0);assert.equal((await sql('select * from public.variants')).rows.length,0);await db.exec('reset role');
+ await command(A,'product.save',{...product(200),revision:2}); // Old admin omits wholesale fields.
+ const p=(await run('gooby_snapshot',[A,true])).products[0];assert.equal(p.retailEnabled,false);assert.deepEqual(p.variants[0].wholesale,wholesaleRule);
+ await reserveBulk();
+});
+test('invalid tier updates roll back retail prices and shared stock; stale edits cannot overwrite sales',async()=>{
+ await setupWholesale();await approveBusiness();
+ const p=(await run('gooby_snapshot',[A,true])).products[0];
+ const bad={...p,variants:[{...p.variants[0],stock:999,wholesale:{...wholesaleRule,tiers:[{minQuantity:10,price:17000},{minQuantity:50,price:20000}]}}]};
+ await assert.rejects(command(A,'product.save',bad),/Fiyat kademelerini/);assert.equal(await stock(),200);
+ await reserveBulk();await assert.rejects(command(A,'product.save',p),/Ürün değişti/);assert.equal(await stock(),150);
+});
+test('only three unpaid bulk orders may hold stock; administrators can release reservations',async()=>{
+ await setupWholesale();await approveBusiness();const list=[];for(let i=0;i<3;i++)list.push(await reserveBulk(U,crypto.randomUUID(),bulkData(10)));
+ await assert.rejects(reserveBulk(U,crypto.randomUUID(),bulkData(10)),/Bekleyen siparişlerinizi/);
+ await command(A,'order.status',{id:list[0].order.id,status:'İptal edildi'});await reserveBulk(U,crypto.randomUUID(),bulkData(10));assert.equal(await stock(),170);
+});
 
 test('transactional emails queue only for verified buyers and deduplicate paid notifications',async()=>{
  await sql("update auth.users set email='buyer@example.com',email_confirmed_at=now() where id=$1",[U]);

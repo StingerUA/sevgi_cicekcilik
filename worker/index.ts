@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {commands,checkout,type Env,type PaymentRecord} from './contracts';
+import {commands,checkout,wholesaleCheckout,type Env,type PaymentRecord} from './contracts';
 import {rpc,authenticate,json,readJSON,readBytes,configured,requireConfig,HttpError,sameOrigin} from './db';
 import {initialize,reconcile,verifyWebhook,requirePayments} from './iyzico';
 import {drainTransactionalMail,drainMarketingMail,mailTestReady,marketingMailEnabled,sendTestEmail,sendDemoEmail} from './mailer';
@@ -78,6 +78,12 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
   sameOrigin(request,env);const user=await authenticate(request,env);const body=z.object({action:z.enum(Object.keys(commands) as [keyof typeof commands,...(keyof typeof commands)[]]),data:z.unknown()}).strict().parse(await readJSON(request));const data=commands[body.action].parse(body.data);
   if(body.action==='marketing.consent'){await rpc(env,'gooby_marketing_consent',{p_user:user.id,p_consent:(data as {consent:boolean}).consent});return json({ok:true});}
   await rpc(env,'gooby_command',{p_user:user.id,p_action:body.action,p_data:data});if(/^(product|campaign|delivery)\./.test(body.action))ctx.waitUntil(cache().delete(new Request(url.origin+'/api/catalog')));return json({ok:true});
+ }
+ if(path==='/api/wholesale/checkout'&&request.method==='POST'){
+  sameOrigin(request,env);const user=await authenticate(request,env);const {key,consent,...data}=wholesaleCheckout.parse(await readJSON(request));
+  const result=await rpc<{created:boolean;order:PaymentRecord['order']}>(env,'gooby_wholesale_reserve',{p_user:user.id,p_key:key,p_data:data});
+  ctx.waitUntil(cache().delete(new Request(url.origin+'/api/catalog')));
+  return json({orderId:result.order.id,paymentStatus:result.order.paymentStatus});
  }
  if(path==='/api/checkout'&&request.method==='POST'){
   sameOrigin(request,env);const user=await authenticate(request,env);requirePayments(env);const input=checkout.parse(await readJSON(request));
