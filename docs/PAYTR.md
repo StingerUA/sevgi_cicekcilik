@@ -46,3 +46,25 @@ Retail uses **product subtotal minus coupon discount**. Wholesale uses its serve
 
 `pnpm check`, `pnpm test:backend`, `pnpm build:standalone`, and Wrangler dry-run.
 Tests cover HMAC tampering, duplicate fields, wrong amount/provider/environment, initialization failure/timeout, callback persistence errors, disabled-sales reconciliation and retail/wholesale delivery boundaries.
+
+`pnpm check:config` validates runtime variables provided through the local environment without printing their values. It selects the correct provider credentials and does not require iyzico keys for PayTR. It is not run during the asset build, because runtime secrets stay in Cloudflare.
+
+The deployment workflow runs `pnpm verify:deployment https://gooby-market.nncdecdgc.workers.dev` after publishing. This uses only public GETs: database health, public configuration/catalog, retail/wholesale/payment/legal routes and the informational payment return. It creates no order, charge, callback or email. Optional `--free-over=75000` checks this release's threshold; `--require-payments` requires configured test/live payments; `--require-live` additionally checks live mode and merchant settings. These checks do not replace a real PayTR sandbox checkout.
+
+Both the static-asset and Worker CSP permit the PayTR iframe and its return to the same origin. Other sites cannot embed the Gooby application.
+
+## Remaining merchant steps / Оставшиеся действия / Kalan işlemler
+
+**Русский.** Код и доставка опубликованы; реальные платежи выключены. После входа в PayTR:
+1. Получить `merchant_key` и `merchant_salt` из интеграционных настроек и добавить их в Cloudflare как Secrets `PAYTR_MERCHANT_KEY` и `PAYTR_MERCHANT_SALT`.
+2. Указать полный callback URL из раздела Server configuration. Для теста включить `PAYMENT_MODE=sandbox`, сохранив `SALES_ENABLED=false`.
+3. Проверить успешную и отклонённую тестовую оплату, отсутствие рассрочки, поступление callback и совпадение суммы/статуса заказа. Не использовать настоящую карту в sandbox.
+4. Сверить данные магазина и опубликованные документы с владельцем; заполнить `MERCHANT_NAME`, `TERMS_URL`, `PRIVACY_URL`. После подтверждения магазина в PayTR и теста включить live и продажи.
+
+**Türkçe.** Kod ve 750 TL teslimat eşiği yayında; gerçek kart tahsilatı kapalı. PayTR girişinden sonra:
+1. Entegrasyon bölümündeki `merchant_key` ve `merchant_salt` değerlerini Cloudflare'a `PAYTR_MERCHANT_KEY` ve `PAYTR_MERCHANT_SALT` Secret olarak ekleyin.
+2. Yukarıdaki tam bildirim URL'sini kaydedin. Deneme için `PAYMENT_MODE=sandbox`, `SALES_ENABLED=false` kullanın.
+3. Başarılı/başarısız test ödemesini, taksit bulunmadığını, bildirimin ulaştığını ve sipariş tutarı/durumunun eşleştiğini kontrol edin. Sandbox'ta gerçek kart kullanmayın.
+4. Mağaza bilgilerini ve yayımlanan belgeleri mağaza sahibiyle doğrulayın; `MERCHANT_NAME`, `TERMS_URL`, `PRIVACY_URL` ayarlarını tamamlayın. PayTR mağaza onayı ve başarılı testten sonra canlı moda ve satışa geçin.
+
+The current terms and privacy pages are `/kullanim-kosullari/` and `/kvkk-aydinlatma-metni/`. Their availability is checked automatically; that check does not certify their legal adequacy or merchant approval. Wholesale remains a bank-transfer flow.
