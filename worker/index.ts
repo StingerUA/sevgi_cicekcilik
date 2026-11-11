@@ -13,6 +13,23 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
   if(!configured(env))return json({status:'setup_required',database:'not_configured'},503);
   try{await rpc(env,'gooby_snapshot',{p_user:null,p_admin:false});return json({status:'ok',database:'connected'});}catch(e){return json({status:'degraded',database:'unavailable',reason:e instanceof HttpError?e.message:'Veri hizmeti yanıt vermedi.'},503);}
  }
+ if(path==='/api/banners'&&request.method==='GET'){
+  requireConfig(env);const admin=url.searchParams.get('admin')==='1';let user:{id:string;email:string}|null=null;if(admin)user=await authenticate(request,env);
+  return json(await rpc(env,'gooby_banners',{p_user:user?.id||null,p_admin:admin,p_action:'list',p_data:{}}));
+ }
+ if(path==='/api/banners'&&request.method==='POST'){
+  sameOrigin(request,env);const user=await authenticate(request,env);const body=z.object({action:z.enum(['save','delete']),data:z.record(z.string(),z.unknown())}).strict().parse(await readJSON(request,16384));
+  return json(await rpc(env,'gooby_banners',{p_user:user.id,p_admin:true,p_action:body.action,p_data:body.data}));
+ }
+ if(path==='/api/banner-media'&&request.method==='POST'){
+  sameOrigin(request,env);const user=await authenticate(request,env);const state=await rpc<{role:string}>(env,'gooby_snapshot',{p_user:user.id,p_admin:true});if(!['owner','manager'].includes(state.role))throw new HttpError(403,'Yönetim yetkisi gerekiyor.');if(!env.GOOBY_MEDIA)throw new HttpError(503,'Medya deposu henüz bağlanmadı.');
+  const mime=request.headers.get('Content-Type')||'',allowed=['image/jpeg','image/png','image/webp','video/mp4','video/webm'],isVideo=mime.startsWith('video/'),limit=isVideo?50*1024*1024:10*1024*1024,length=Number(request.headers.get('Content-Length')||0);
+  if(!allowed.includes(mime)||length>limit)throw new HttpError(400,'Görsel en fazla 10 MB, video MP4/WebM en fazla 50 MB.');
+  const buffer=await readBytes(request,limit);if(buffer.byteLength<12||buffer.byteLength>limit)throw new HttpError(413,'Geçersiz dosya boyutu.');const bytes=new Uint8Array(buffer);
+  const valid=mime==='image/jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:mime==='image/png'?bytes.slice(0,8).join(',')==='137,80,78,71,13,10,26,10':mime==='image/webp'?new TextDecoder().decode(bytes.slice(0,4))==='RIFF'&&new TextDecoder().decode(bytes.slice(8,12))==='WEBP':mime==='video/mp4'?new TextDecoder().decode(bytes.slice(4,8))==='ftyp':bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3;
+  if(!valid)throw new HttpError(400,'Dosya içeriği seçilen türle eşleşmiyor.');
+  const ext:Record<string,string>={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4','video/webm':'webm'},key=crypto.randomUUID()+'.'+ext[mime];await env.GOOBY_MEDIA.put(key,buffer,{httpMetadata:{contentType:mime,cacheControl:'public,max-age=31536000,immutable'}});return json({url:'/media/'+key});
+ }
  if(path==='/api/catalog'&&request.method==='GET'){
   requireConfig(env);const key=new Request(url.origin+'/api/catalog');const cached=await cache().match(key);if(cached)return cached;
   const state=await rpc(env,'gooby_snapshot',{p_user:null,p_admin:false});const response=Response.json(state,{headers:{'Cache-Control':'public,max-age=30','X-Content-Type-Options':'nosniff'}});ctx.waitUntil(cache().put(key,response.clone()));return response;
@@ -111,7 +128,7 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
   const mime=request.headers.get('Content-Type')||'',length=Number(request.headers.get('Content-Length')||0);if(!['image/jpeg','image/png','image/webp'].includes(mime)||length>3*1024*1024)throw new HttpError(400,'JPG, PNG veya WebP · en fazla 3 MB.');const buffer=await readBytes(request,3*1024*1024);if(buffer.byteLength>3*1024*1024||buffer.byteLength<12)throw new HttpError(413,'Geçersiz görsel boyutu.');const bytes=new Uint8Array(buffer);const valid=mime==='image/jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:mime==='image/png'?bytes.slice(0,8).join(',')==='137,80,78,71,13,10,26,10':new TextDecoder().decode(bytes.slice(0,4))==='RIFF'&&new TextDecoder().decode(bytes.slice(8,12))==='WEBP';if(!valid)throw new HttpError(400,'Dosya içeriği görsel türüyle eşleşmiyor.');const key=crypto.randomUUID()+'.'+({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[mime]);await env.GOOBY_MEDIA.put(key,buffer,{httpMetadata:{contentType:mime,cacheControl:'public,max-age=31536000,immutable'}});return json({url:'/media/'+key});
  }
  if(path.startsWith('/media/')&&request.method==='GET'){
-  const key=path.slice(7);if(!/^[a-zA-Z0-9_-]+\.(jpg|png|webp)$/.test(key)||!env.GOOBY_MEDIA)return new Response('Not found',{status:404});const cached=await cache().match(request);if(cached)return cached;const obj=await env.GOOBY_MEDIA.get(key);if(!obj)return new Response('Not found',{status:404});const headers=new Headers();obj.writeHttpMetadata(headers);headers.set('ETag',obj.httpEtag);headers.set('X-Content-Type-Options','nosniff');const response=new Response(obj.body,{headers});ctx.waitUntil(cache().put(request,response.clone()));return response;
+  const key=path.slice(7);if(!/^[a-zA-Z0-9_-]+\.(jpg|png|webp|mp4|webm)$/.test(key)||!env.GOOBY_MEDIA)return new Response('Not found',{status:404});const cached=await cache().match(request);if(cached)return cached;const obj=await env.GOOBY_MEDIA.get(key);if(!obj)return new Response('Not found',{status:404});const headers=new Headers();obj.writeHttpMetadata(headers);headers.set('ETag',obj.httpEtag);headers.set('X-Content-Type-Options','nosniff');const response=new Response(obj.body,{headers});ctx.waitUntil(cache().put(request,response.clone()));return response;
  }
  if(path.startsWith('/api/'))return json({error:'Bulunamadı.'},404);
  const response=await env.ASSETS.fetch(request);const headers=new Headers(response.headers);headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','strict-origin-when-cross-origin');headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=(self)');headers.set('Content-Security-Policy',`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' ${env.SUPABASE_URL||''}; font-src 'self'; frame-src 'self' https://www.paytr.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`);return new Response(response.body,{status:response.status,headers});
