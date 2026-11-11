@@ -78,3 +78,10 @@ footer{background:var(--soft);border-top:1px solid var(--line)}.footer-inner{wid
 .gooby-banner-carousel{aspect-ratio:16/9;max-height:none;min-height:0;background:#f4f4f0}
 .gooby-banner-media{object-fit:contain;background:#f4f4f0}
 @media(max-width:650px){.gooby-banner-carousel{aspect-ratio:16/9;min-height:0;max-height:none}}
+
+/* Final fix: let the banner's intrinsic image/video ratio determine the carousel height.
+   Do not position media absolutely or constrain its height; this prevents vertical cropping. */
+.gooby-banner-carousel{display:block;width:100%;height:auto;min-height:0;max-height:none;aspect-ratio:auto;overflow:hidden;background:#f4f4f0}
+.gooby-banner-carousel>.gooby-banner-media{position:relative;inset:auto;display:block;width:100%;height:auto;max-width:100%;object-fit:unset;object-position:center;background:transparent}
+.gooby-banner-carousel>.gooby-banner-copy{z-index:1}
+@media(max-width:650px){.gooby-banner-carousel{height:auto;min-height:0;max-height:none;aspect-ratio:auto}.gooby-banner-carousel>.gooby-banner-media{height:auto;max-height:none;object-fit:unset}}
