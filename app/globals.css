@@ -51,3 +51,25 @@ footer{background:var(--soft);border-top:1px solid var(--line)}.footer-inner{wid
 
 /* Shared delivery promotion and the secure PayTR checkout. */
 .shipping-notice{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;background:var(--pale);color:var(--green);line-height:1.45}.shipping-notice svg{flex-shrink:0}.shipping-notice strong{display:block;font-size:13px}.shipping-notice small{display:block;font-size:11px;font-weight:400;opacity:.9}.announcement{height:auto;min-height:58px;padding-top:6px;padding-bottom:6px}.announcement .shipping-notice{background:transparent;color:#fff;padding:0;border-radius:0}.announcement .shipping-notice strong{font-size:14px}.announcement .shipping-notice small{font-size:10px}.wholesale-announcement{justify-content:center}.payment-page{max-width:800px;margin:24px auto;padding:20px}.payment-brand img{width:70px;height:70px}.payment-page h1{font-size:28px;margin:16px 0}.payment-page>p{display:flex;align-items:center;gap:8px}.payment-state{display:flex;flex-direction:column;gap:8px;padding:16px 0}.payment-state small{color:var(--muted)}.paytr-frame{width:100%;min-height:820px;border:0;background:white;border-radius:12px}.payment-controls{align-items:center}.payment-controls .text-button{text-decoration:none}@media(max-width:600px){.announcement{min-height:68px;flex-wrap:wrap;gap:3px;padding-top:9px;padding-bottom:9px}.announcement .shipping-notice{width:100%}.announcement .shipping-notice strong{font-size:12px}.announcement .shipping-notice small{font-size:9px}.announcement .preview-label{padding-left:31px}.payment-page{margin:0;padding:18px 12px}.paytr-frame{min-height:880px}.shipping-notice strong{font-size:12px}}
+
+/* Homepage banner carousel */
+.gooby-banner-carousel{position:relative;width:100%;min-height:190px;aspect-ratio:1200/300;max-height:360px;margin:18px 0 28px;border-radius:16px;overflow:hidden;background:linear-gradient(120deg,#173d2b,#527a4c);color:#fff;isolation:isolate}
+.gooby-banner-media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gooby-banner-copy{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:clamp(22px,5vw,60px);background:linear-gradient(90deg,rgba(0,0,0,.62),rgba(0,0,0,.05) 75%)}
+.gooby-banner-copy h2,.gooby-banner-announcement h2{font-size:clamp(20px,3vw,34px);line-height:1.15;margin:0 0 10px;color:inherit}
+.gooby-banner-copy p,.gooby-banner-announcement p{font-size:clamp(12px,1.3vw,16px);max-width:560px;color:inherit;margin:0}
+.gooby-banner-announcement{height:100%;display:flex;flex-direction:column;justify-content:center;padding:clamp(24px,5vw,65px);background:radial-gradient(circle at 85% 20%,rgba(255,255,255,.18),transparent 35%),linear-gradient(115deg,#183f2b,#73914f)}
+.gooby-banner-announcement>span{font-size:10px;letter-spacing:2px;margin-bottom:13px;opacity:.8}
+.gooby-banner-cta{position:absolute;left:clamp(22px,5vw,60px);bottom:25px;display:inline-flex;align-items:center;gap:8px;padding:11px 17px;border-radius:7px;background:#fff;color:#204c31;font-size:12px;font-weight:700;text-decoration:none}
+.gooby-banner-arrow{position:absolute;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.88);color:#214b31;z-index:2}
+.gooby-banner-arrow.prev{left:12px}.gooby-banner-arrow.next{right:12px}
+.gooby-banner-dots{position:absolute;right:22px;bottom:18px;display:flex;gap:7px;z-index:3}
+.gooby-banner-dots button{width:7px;height:7px;border-radius:20px;background:rgba(255,255,255,.55);padding:0}
+.gooby-banner-dots button.active{width:22px;background:#fff}
+.banner-admin-row{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
+.banner-admin-preview{width:110px;height:62px;flex-shrink:0;border-radius:7px;overflow:hidden;background:var(--soft);display:grid;place-items:center;font-size:10px;color:var(--muted)}
+.banner-admin-preview img,.banner-admin-preview video{width:100%;height:100%;object-fit:cover}
+.banner-admin-info{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}.banner-admin-info b{font-size:13px}.banner-admin-info small{font-size:10px;color:var(--muted)}
+.banner-admin-editor{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:18px;overflow:auto}
+.banner-admin-editor>.admin-panel{width:min(720px,100%);max-height:90vh;overflow:auto}
+@media(max-width:650px){.gooby-banner-carousel{aspect-ratio:1.7;min-height:180px;margin:14px 0 22px;border-radius:11px}.gooby-banner-copy{padding:22px 45px}.gooby-banner-copy h2,.gooby-banner-announcement h2{font-size:21px}.gooby-banner-copy p,.gooby-banner-announcement p{font-size:11px}.gooby-banner-announcement{padding:22px}.gooby-banner-cta{left:22px;bottom:16px;padding:9px 12px;font-size:10px}.gooby-banner-arrow{width:30px;height:30px}.gooby-banner-arrow.prev{left:7px}.gooby-banner-arrow.next{right:7px}.gooby-banner-dots{right:12px;bottom:11px}.banner-admin-preview{width:76px;height:52px}.banner-admin-row{gap:8px}}
