@@ -38,10 +38,10 @@ begin
  if p_action='delete' then
   item_id:=p_data->>'id'; delete from private.gooby_banners where id=item_id; return jsonb_build_object('ok',true);
  elsif p_action='save' then
-  insert into private.gooby_banners(id,kind,title,body,media_url,button_text,button_url,active,sort_order,starts_at,ends_at,updated_at)
+  insert into private.gooby_banners as b(id,kind,title,body,media_url,button_text,button_url,active,sort_order,starts_at,ends_at,updated_at)
   values(p_data->>'id',p_data->>'kind',coalesce(p_data->>'title',''),coalesce(p_data->>'body',''),nullif(p_data->>'media_url',''),coalesce(p_data->>'button_text',''),coalesce(p_data->>'button_url',''),coalesce((p_data->>'active')::boolean,true),coalesce((p_data->>'sort_order')::integer,0),nullif(p_data->>'starts_at','')::timestamptz,nullif(p_data->>'ends_at','')::timestamptz,now())
   on conflict(id) do update set kind=excluded.kind,title=excluded.title,body=excluded.body,media_url=excluded.media_url,button_text=excluded.button_text,button_url=excluded.button_url,active=excluded.active,sort_order=excluded.sort_order,starts_at=excluded.starts_at,ends_at=excluded.ends_at,updated_at=now()
-  returning to_jsonb(gooby_banners.*) into row_data;
+  returning to_jsonb(b.*) into row_data;
   return row_data;
  end if;
  raise exception 'Geçersiz işlem.';
