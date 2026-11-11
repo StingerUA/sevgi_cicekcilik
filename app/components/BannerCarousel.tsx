@@ -4,7 +4,7 @@ import {ChevronLeft,ChevronRight,ArrowUpRight} from 'lucide-react';
 type Banner={id:string;kind:'announcement'|'image'|'video';title:string;body:string;media_url?:string|null;button_text?:string;button_url?:string};
 export default function BannerCarousel(){
  const [items,setItems]=useState<Banner[]>([]),[index,setIndex]=useState(0);
- useEffect(()=>{let live=true;fetch('/api/banners',{cache:'no-store'}).then(r=>r.ok?r.json():[]).then((v:Banner[])=>{if(live)setItems(Array.isArray(v)?v:[]);}).catch(()=>{});return()=>{live=false};},[]);
+ useEffect(()=>{let live=true;fetch('/api/banners',{cache:'no-store'}).then(r=>r.ok?r.json() as Promise<Banner[]>:Promise.resolve([] as Banner[])).then((v)=>{if(live)setItems(Array.isArray(v)?v:[]);}).catch(()=>{});return()=>{live=false};},[]);
  useEffect(()=>{if(items.length<2)return;const timer=window.setInterval(()=>setIndex(i=>(i+1)%items.length),15000);return()=>window.clearInterval(timer);},[items.length]);
  useEffect(()=>{if(index>=items.length)setIndex(0);},[index,items.length]);
  if(!items.length)return null;const item=items[index];const move=(step:number)=>setIndex(i=>(i+step+items.length)%items.length);
