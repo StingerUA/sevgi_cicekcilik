@@ -15,14 +15,14 @@ create table if not exists private.gooby_banners (
  updated_at timestamptz not null default now(),
  constraint gooby_banner_media_kind check(
   (kind='announcement' and media_url is null) or
-  (kind='image' and media_url ~ '^/media/[a-zA-Z0-9_-]+\.(jpg|png|webp)$') or
-  (kind='video' and media_url ~ '^/media/[a-zA-Z0-9_-]+\.(mp4|webm)$')
+  (kind='image' and media_url is not null and media_url ~ '^/media/[a-zA-Z0-9_-]+\.(jpg|png|webp)$') or
+  (kind='video' and media_url is not null and media_url ~ '^/media/[a-zA-Z0-9_-]+\.(mp4|webm)$')
  )
 );
 revoke all on private.gooby_banners from public,anon,authenticated;
 grant all on private.gooby_banners to service_role;
 create or replace function public.gooby_banners(p_user uuid,p_admin boolean,p_action text,p_data jsonb default '{}'::jsonb)
-returns jsonb language plpgsql security definer set search_path='' as $$
+returns jsonb language plpgsql security invoker set search_path='' as $$
 declare r text:=private.role_for(p_user); row_data jsonb; item_id text;
 begin
  if p_action='list' then
