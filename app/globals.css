@@ -85,3 +85,14 @@ footer{background:var(--soft);border-top:1px solid var(--line)}.footer-inner{wid
 .gooby-banner-carousel>.gooby-banner-media{position:relative;inset:auto;display:block;width:100%;height:auto;max-width:100%;object-fit:unset;object-position:center;background:transparent}
 .gooby-banner-carousel>.gooby-banner-copy{z-index:1}
 @media(max-width:650px){.gooby-banner-carousel{height:auto;min-height:0;max-height:none;aspect-ratio:auto}.gooby-banner-carousel>.gooby-banner-media{height:auto;max-height:none;object-fit:unset}}
+
+/* Banner pagination: separate circular indicators and horizontal slide transition. */
+.gooby-banner-carousel{overflow:hidden}
+.gooby-banner-slide{position:relative;width:100%;height:auto;animation:gooby-banner-enter .55s cubic-bezier(.22,.75,.25,1) both}
+.gooby-banner-slide>.gooby-banner-media{display:block;width:100%;height:auto;max-width:100%;object-fit:unset}
+.gooby-banner-dots{position:static;display:flex;justify-content:center;align-items:center;gap:12px;padding:13px 0 2px;z-index:auto}
+.gooby-banner-dots button{appearance:none;display:block;flex:0 0 9px;width:9px;height:9px;min-width:9px;min-height:9px;padding:0;border:0;border-radius:50%;background:#b8c3bb;transform:scale(1);transition:transform .25s ease,background-color .25s ease;cursor:pointer}
+.gooby-banner-dots button.active{width:9px;height:9px;flex-basis:9px;min-width:9px;background:#168447;transform:scale(1.45)}
+.gooby-banner-arrow{display:none!important}
+@keyframes gooby-banner-enter{from{transform:translateX(100%);opacity:.7}to{transform:translateX(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.gooby-banner-slide{animation:none}.gooby-banner-dots button{transition:none}}
