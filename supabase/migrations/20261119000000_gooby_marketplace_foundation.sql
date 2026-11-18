@@ -58,10 +58,12 @@ create index marketplace_seller_orders_transfer on public.marketplace_seller_ord
 create table public.marketplace_settings (
   id boolean primary key default true check (id),
   payments_enabled boolean not null default false,
+  demo_payments_enabled boolean not null default true,
   commission_bps integer not null default 1000 check (commission_bps = 1000),
   updated_at timestamptz not null default now()
 );
-insert into public.marketplace_settings(id,payments_enabled,commission_bps) values(true,false,1000);
+insert into public.marketplace_settings(id,payments_enabled,demo_payments_enabled,commission_bps)
+values(true,false,true,1000);
 alter table public.marketplace_settings enable row level security;
 revoke all on public.marketplace_settings from public,anon,authenticated;
 grant all on public.marketplace_settings to service_role;
@@ -69,7 +71,9 @@ grant all on public.marketplace_settings to service_role;
 create function public.gooby_marketplace_seller_enabled(p_seller uuid) returns boolean
 language sql stable security definer set search_path='' as $
   select coalesce((
-    select s.status='approved' and s.payout_enabled and m.payments_enabled
+    select s.status='approved' and (
+      m.demo_payments_enabled or (s.payout_enabled and m.payments_enabled)
+    )
     from public.marketplace_sellers s cross join public.marketplace_settings m
     where s.id=p_seller and m.id
   ),false)
@@ -82,8 +86,8 @@ alter table public.marketplace_seller_orders enable row level security;
 revoke all on public.marketplace_sellers, public.marketplace_seller_orders from public, anon, authenticated;
 grant all on public.marketplace_sellers, public.marketplace_seller_orders to service_role;
 
--- Public catalog can expose seller listings only after the seller is approved and
--- the PayTR marketplace submerchant has been enabled for that seller.
+-- Public catalog exposes approved seller listings in demo mode. In real mode,
+-- PayTR Marketplace onboarding and the seller payout account must be enabled.
 alter policy public_products on public.products
   using (published and (
     seller_id is null or public.gooby_marketplace_seller_enabled(seller_id)
@@ -93,7 +97,7 @@ create function private.marketplace_product_publish_guard() returns trigger
 language plpgsql security definer set search_path='' as $
 begin
   if new.seller_id is not null and new.published and not public.gooby_marketplace_seller_enabled(new.seller_id) then
-    raise exception 'Üçüncü taraf satıcı ürünleri PayTR Pazaryeri ödeme bağlantısı etkinleşmeden yayınlanamaz.';
+    raise exception 'Üçüncü taraf satıcı ürünleri yalnızca onaylı satıcılar için ve demo/PayTR Pazaryeri ödeme modu açıkken yayınlanabilir.';
   end if;
   return new;
 end $;
@@ -109,8 +113,11 @@ begin
     from jsonb_array_elements(coalesce(new.snapshot->'items','[]'::jsonb)) item
     join public.products p on p.id=item->>'productId'
     where p.seller_id is not null
-  ) and not (select payments_enabled from public.marketplace_settings where id) then
-    raise exception 'Üçüncü taraf satıcı siparişleri için PayTR Pazaryeri bağlantısı henüz etkin değil.';
+  ) and not (
+    select demo_payments_enabled or payments_enabled
+    from public.marketplace_settings where id
+  ) then
+    raise exception 'Üçüncü taraf satıcı ödemeleri henüz etkin değil.';
   end if;
   return new;
 end $;
@@ -202,7 +209,8 @@ begin
       'commissionTotal',so.commission_total,'sellerEarnings',so.seller_earnings,
       'fulfilmentStatus',so.fulfilment_status,'trackingCode',so.tracking_code,
       'shippingCarrier',so.shipping_carrier,'transferStatus',so.transfer_status,
-      'transferReference',so.transfer_reference
+      'transferReference',so.transfer_reference,
+      'demoPayment',o.test
     ) order by o.created_at desc
   ),'[]'::jsonb) into order_rows
   from public.marketplace_seller_orders so
@@ -356,6 +364,60 @@ begin
   where order_id=oid and seller_id=seller.id returning * into line;
   return to_jsonb(line);
 end $$;
+
+create function private.marketplace_demo_checkout(u uuid,k uuid,d jsonb) returns jsonb
+language plpgsql security definer set search_path='' as $
+declare
+  item_count integer;
+  seller_count integer;
+  reserved jsonb;
+  oid uuid;
+  token text;
+  settled jsonb;
+begin
+  if u is null or not exists(select 1 from auth.users where id=u) then
+    raise exception 'Giriş yapın.';
+  end if;
+  if not (select demo_payments_enabled from public.marketplace_settings where id) then
+    raise exception 'Satıcılar için demo ödeme modu kapalı.';
+  end if;
+  if jsonb_typeof(d->'cart') <> 'array' or jsonb_array_length(d->'cart') not between 1 and 50 then
+    raise exception 'Geçersiz sepet.';
+  end if;
+  select count(*),count(*) filter (
+    where p.seller_id is not null and public.gooby_marketplace_seller_enabled(p.seller_id)
+  ) into item_count,seller_count
+  from jsonb_array_elements(d->'cart') item
+  join public.products p on p.id=item->>'productId';
+  if item_count <> jsonb_array_length(d->'cart') or seller_count <> item_count then
+    raise exception 'Demo ödeme yalnızca onaylı üçüncü taraf satıcı ürünleri içindir. Gooby ürünlerini ayrı sipariş edin.';
+  end if;
+
+  reserved := private.reserve(u,k,d,true);
+  oid := (reserved->'order'->>'id')::uuid;
+  token := 'marketplace-demo:'||replace(oid::text,'-','');
+  perform private.payment_action('attach',jsonb_build_object(
+    'orderId',oid,'token',token,'checkoutUrl',null
+  ));
+  settled := private.payment_action('settle',jsonb_build_object(
+    'orderId',oid,'token',token,'amount',(reserved->'order'->>'total')::integer,
+    'currency','TRY','paymentId',token,'state','paid',
+    'details',jsonb_build_object('provider','marketplace_demo','demo',true,'realFunds',false)
+  ));
+  update public.orders
+  set snapshot=snapshot||jsonb_build_object('paymentMethod','marketplace_demo','demoPayment',true)
+  where id=oid;
+  select private.order_view(o) into settled from public.orders o where o.id=oid;
+  return jsonb_build_object('order',settled,'demo',true,'realFunds',false);
+end $;
+
+create function public.gooby_marketplace_demo_checkout(p_user uuid,p_key uuid,p_data jsonb) returns jsonb
+language sql security invoker set search_path='' as $
+  select private.marketplace_demo_checkout(p_user,p_key,p_data)
+$;
+revoke execute on function private.marketplace_demo_checkout(uuid,uuid,jsonb),
+  public.gooby_marketplace_demo_checkout(uuid,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.gooby_marketplace_demo_checkout(uuid,uuid,jsonb) to service_role;
 
 create function public.gooby_seller_dashboard(p_user uuid) returns jsonb
 language sql security invoker set search_path='' as $$
