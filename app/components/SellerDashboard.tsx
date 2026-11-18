@@ -30,7 +30,7 @@ const copy:Record<Locale,Record<string,string>>={
   save:'Ürünü gönder',saving:'Gönderiliyor…',success:'Ürün Gooby incelemesine gönderildi.',ordersEmpty:'Henüz ücretli bir siparişiniz yok.',
   productsEmpty:'Henüz ürün eklemediniz.',shipping:'Kargo bilgileri',recipient:'Alıcı ve teslimat adresi',deliveryNote:'Sipariş notu',prepare:'Hazırlanıyor',ship:'Kargoya ver',delivered:'Teslim edildi',
   tracking:'Takip numarası',carrier:'Kargo firması',update:'Durumu güncelle',sent:'Sipariş bilgisi güncellendi.',
-  whatsapp:'WhatsApp ile Gooby’ye ulaşın',error:'İşlem tamamlanamadı.',review:'Gooby incelemesi bekleniyor',
+  whatsapp:'WhatsApp ile Gooby’ye ulaşın',login:'Gooby hesabıma giriş yap / kayıt ol',error:'İşlem tamamlanamadı.',review:'Gooby incelemesi bekleniyor',
   basePrice:'Satıcı fiyatı',customerPrice:'Müşteri fiyatı'
  },
  en:{
@@ -43,7 +43,7 @@ const copy:Record<Locale,Record<string,string>>={
   save:'Submit product',saving:'Submitting…',success:'Product submitted for Gooby review.',ordersEmpty:'No paid orders yet.',
   productsEmpty:'You have not added any products yet.',shipping:'Shipping details',recipient:'Recipient and delivery address',deliveryNote:'Order note',prepare:'Preparing',ship:'Mark as shipped',delivered:'Delivered',
   tracking:'Tracking number',carrier:'Carrier',update:'Update status',sent:'Order details updated.',
-  whatsapp:'Contact Gooby on WhatsApp',error:'The operation could not be completed.',review:'Awaiting Gooby review',
+  whatsapp:'Contact Gooby on WhatsApp',login:'Sign in or create a Gooby account',error:'The operation could not be completed.',review:'Awaiting Gooby review',
   basePrice:'Seller price',customerPrice:'Customer price'
  },
  ru:{
@@ -56,7 +56,7 @@ const copy:Record<Locale,Record<string,string>>={
   save:'Отправить товар',saving:'Отправка…',success:'Товар отправлен на проверку Gooby.',ordersEmpty:'Пока нет оплаченных заказов.',
   productsEmpty:'Вы ещё не добавили товары.',shipping:'Информация о доставке',recipient:'Получатель и адрес доставки',deliveryNote:'Комментарий к заказу',prepare:'Готовится',ship:'Передать в доставку',delivered:'Доставлено',
   tracking:'Трек-номер',carrier:'Служба доставки',update:'Обновить статус',sent:'Информация о заказе обновлена.',
-  whatsapp:'Связаться с Gooby через WhatsApp',error:'Не удалось выполнить операцию.',review:'Ожидает проверки Gooby',
+  whatsapp:'Связаться с Gooby через WhatsApp',login:'Войти или создать аккаунт Gooby',error:'Не удалось выполнить операцию.',review:'Ожидает проверки Gooby',
   basePrice:'Цена продавца',customerPrice:'Цена покупателю'
  }
 };
@@ -142,7 +142,7 @@ export default function SellerDashboard(){
  }
  if(loading)return <main className="page-section"><p>{text.loading}</p></main>;
  if(error&&!dashboard)return <main className="page-section"><Link className="text-button" href="/"> <ArrowLeft size={16}/>{text.back}</Link><h1>{text.title}</h1><p>{error}</p><button className="primary" onClick={()=>void load()}><RefreshCw size={16}/>{text.retry}</button><p><a href="https://wa.me/905327464373">{text.whatsapp}</a></p></main>;
- if(!dashboard)return <main className="page-section"><Link className="text-button" href="/"><ArrowLeft size={16}/>{text.back}</Link><h1>{text.title}</h1><p>{text.pending}</p><a className="primary" href="https://wa.me/905327464373">{text.whatsapp}</a></main>;
+ if(!dashboard)return <main className="page-section"><Link className="text-button" href="/"><ArrowLeft size={16}/>{text.back}</Link><h1>{text.title}</h1><p>{text.pending}</p><div className="button-group"><Link className="primary" href="/#account">{text.login}</Link><a className="outline" href="https://wa.me/905327464373">{text.whatsapp}</a></div></main>;
  const approved=dashboard.seller.status==='approved';
  return <main className="page-section seller-dashboard">
   <div className="admin-title"><div><span className="eyebrow">GOOBY SANAL MARKET</span><h1>{text.title}</h1><p>{dashboard.seller.store_name}</p></div><div className="button-group"><label className="muted">Language <select value={language} onChange={e=>{const next=e.target.value as Locale;setLanguage(next);void setStore(s=>({...s,preferences:{...s.preferences,language:next}}));}}><option value="tr">Türkçe</option><option value="en">English</option><option value="ru">Русский</option></select></label><Link className="outline" href="/"><ArrowLeft size={16}/>{text.back}</Link></div></div>
