@@ -23,7 +23,7 @@ const copy:Record<Locale,Record<string,string>>={
  tr:{
   title:'Satıcı paneli',back:'Mağazaya dön',loading:'Satıcı bilgileriniz yükleniyor…',retry:'Yeniden yükle',
   pending:'Satıcı hesabınız inceleniyor. Gooby ekibi onay verdiğinde ürünlerinizi ekleyebilirsiniz.',
-  disabled:'Hesabınız onaylandı. PayTR Pazaryeri bağlantısı etkinleşene kadar ürünleriniz taslak olarak kalır ve müşteriler tarafından satın alınamaz.',
+  disabled:'Şu anda demo satışları açıktır: müşteriler sipariş oluşturabilir, ancak gerçek para tahsil edilmez ve satıcıya gerçek ödeme yapılmaz. PayTR Pazaryeri bağlantısı tamamlanana kadar hakedişler yalnızca test istatistiği olarak gösterilir.',
   orders:'Siparişler',sales:'Ürün satış tutarı',commission:'Gooby komisyonu',earnings:'Satıcı hakedişi',units:'Satılan adet',
   products:'Ürünlerim',add:'Yeni ürün ekle',name:'Ürün adı',description:'Ürün açıklaması',category:'Kategori',origin:'Menşei / etiket',
   price:'Satıcının belirlediği fiyat (TL)',buyerPrice:'Alıcının göreceği fiyat',unit:'Birim / gramaj',stock:'Stok',images:'Ürün fotoğrafları',
@@ -36,7 +36,7 @@ const copy:Record<Locale,Record<string,string>>={
  en:{
   title:'Seller dashboard',back:'Back to shop',loading:'Loading your seller account…',retry:'Reload',
   pending:'Your seller account is under review. You can add products after the Gooby team approves your account.',
-  disabled:'Your account is approved. Products will remain drafts and cannot be purchased until Gooby activates PayTR Marketplace.',
+  disabled:'Demo sales are active: customers can place test orders, but no real money is collected or paid to sellers. Earnings are shown as test statistics until Gooby activates PayTR Marketplace.',
   orders:'Orders',sales:'Customer product total',commission:'Gooby commission',earnings:'Seller earnings',units:'Units sold',
   products:'My products',add:'Add a product',name:'Product name',description:'Product description',category:'Category',origin:'Origin / label',
   price:'Your price (TL)',buyerPrice:'Customer price',unit:'Unit / size',stock:'Stock',images:'Product photos',
@@ -49,7 +49,7 @@ const copy:Record<Locale,Record<string,string>>={
  ru:{
   title:'Кабинет продавца',back:'Вернуться в магазин',loading:'Загружаем кабинет продавца…',retry:'Обновить',
   pending:'Заявка продавца находится на проверке. Добавлять товары можно будет после одобрения командой Gooby.',
-  disabled:'Аккаунт одобрен. Товары останутся черновиками и не будут доступны для покупки, пока Gooby не активирует PayTR Marketplace.',
+  disabled:'Демо-продажи включены: покупатели могут оформлять тестовые заказы, но реальные деньги не списываются и продавцам не выплачиваются. Начисления показываются только как тестовая статистика до подключения PayTR Marketplace.',
   orders:'Заказы',sales:'Сумма товаров для покупателей',commission:'Комиссия Gooby',earnings:'Начисления продавцу',units:'Продано единиц',
   products:'Мои товары',add:'Добавить товар',name:'Название товара',description:'Описание товара',category:'Категория',origin:'Происхождение / метка',
   price:'Ваша цена (TL)',buyerPrice:'Цена для покупателя',unit:'Единица / размер',stock:'Остаток',images:'Фотографии товара',
@@ -61,9 +61,8 @@ const copy:Record<Locale,Record<string,string>>={
  }
 };
 export default function SellerDashboard(){
- const {live,toast}=useStore();
- const locale:Locale=(live?.user?undefined:undefined) as never;
- const [language,setLanguage]=useState<Locale>('tr');
+ const {live,toast,store}=useStore();
+ const [language,setLanguage]=useState<Locale>(store.preferences.language||'tr');
  const [dashboard,setDashboard]=useState<Dashboard|null>(null);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
@@ -101,7 +100,7 @@ export default function SellerDashboard(){
   catch(e){setDashboard(null);setError(e instanceof Error?e.message:text.error);}
   finally{setLoading(false);}
  },[api,text.error]);
- useEffect(()=>{if(live?.user){setLanguage('tr');void load();}else{setLoading(false);}},[live?.user?.id,load]);
+ useEffect(()=>{if(live?.user){setLanguage(store.preferences.language||'tr');void load();}else{setLoading(false);}},[live?.user?.id,load,store.preferences.language]);
  async function uploadFiles(files:FileList|null){
   if(!files||!live)return;
   setUploading(true);
