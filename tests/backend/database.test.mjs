@@ -267,6 +267,8 @@ test('marketplace demo checkout adds exactly 10 percent and records seller earni
  assert.equal(result.order.paymentMethod,'marketplace_demo');
  assert.equal(result.order.delivery,0);
  assert.equal(result.order.total,11000);
+ assert.equal(Number((await sql("select stock from public.variants where product_id='seller-honey' and id='standard'")).rows[0].stock),10);
+ assert.equal((await sql("select stock_released from public.orders where id=$1",[result.order.id])).rows[0].stock_released,true);
  const dashboard=await run('gooby_seller_dashboard',[U]);
  assert.equal(dashboard.stats.grossSales,11000);
  assert.equal(dashboard.stats.commission,1000);
