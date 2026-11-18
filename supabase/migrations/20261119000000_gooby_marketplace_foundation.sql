@@ -284,8 +284,14 @@ language plpgsql security definer set search_path='' as $$
 declare actor_role text:=private.role_for(u); target uuid; seller public.marketplace_sellers; 
 begin
   if actor_role is null or actor_role not in ('owner','manager') then raise exception 'Satıcı yönetimi için yönetici yetkisi gerekiyor.'; end if;
-  target := (d->>'userId')::uuid;
-  if not exists(select 1 from auth.users where id=target) then raise exception 'Kullanıcı bulunamadı.'; end if;
+  if nullif(btrim(d->>'userId'),'') is not null then
+    target := (d->>'userId')::uuid;
+  else
+    select id into target from auth.users where lower(email)=lower(btrim(d->>'email')) limit 1;
+  end if;
+  if target is null or not exists(select 1 from auth.users where id=target) then
+    raise exception 'Kullanıcı bulunamadı. Önce Gooby hesabı oluşturulmalıdır.';
+  end if;
   if a='create' then
     insert into public.marketplace_sellers(user_id,store_name,seller_type,contact_phone)
     values(target,btrim(d->>'storeName'),d->>'sellerType',btrim(d->>'contactPhone'))
@@ -295,7 +301,7 @@ begin
     returning * into seller;
   elsif a='status' then
     update public.marketplace_sellers set status=d->>'status',updated_at=now(),
-      payout_enabled=case when d->>'status'='suspended' then false else payout_enabled end
+      payout_enabled=case when d->>'status' in ('rejected','suspended') then false else payout_enabled end
     where user_id=target returning * into seller;
     if not found then raise exception 'Satıcı hesabı bulunamadı.'; end if;
   elsif a='paytr-enable' then
