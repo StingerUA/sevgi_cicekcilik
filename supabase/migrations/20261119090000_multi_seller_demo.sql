@@ -74,6 +74,7 @@ begin
   if next_status not in ('approved','rejected','suspended') then raise exception 'Geçersiz satıcı durumu.'; end if;
   update public.sellers set status=next_status,reviewed_by=u,reviewed_at=now(),updated_at=now() where id=sid;
   if not found then raise exception 'Satıcı bulunamadı.'; end if;
+  if next_status<>'approved' then update public.products set published=false,revision=revision+1,updated_at=now() where seller_id=sid and published; end if;
   insert into private.audit(actor,event,object_id) values(u,'seller.'||next_status,sid::text);
 end $$;
 
@@ -222,7 +223,7 @@ begin
      'variants',(select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id',v.id,'label',v.label,'price',v.price,'oldPrice',v.old_price,'stock',v.stock)) order by v.id),'[]') from public.variants v where v.product_id=p.id and v.active)
    ) x
    from public.products p left join public.sellers s on s.id=p.seller_id
-   where (p.published or admin_scope) order by p.updated_at desc limit 1000
+   where (p.published or admin_scope) and (p.seller_id is null or s.status='approved' or admin_scope) order by p.updated_at desc limit 1000
  ) q;
  select coalesce(jsonb_agg(private.order_view(o)),'[]') into os from (
    select * from public.orders where user_id=u or (admin_scope and r in ('owner','manager','fulfilment'))
