@@ -35,6 +35,12 @@ create policy own_seller_profile on public.sellers for select to authenticated u
 create function private.guard_seller_order() returns trigger
 language plpgsql set search_path='' as $$
 begin
+  if tg_op='UPDATE' then
+    if new.payment_method='internal_demo' and (new.payment_status not in ('demo_paid','failed') or new.seller_id is null or new.test) then
+      raise exception 'Demo siparişinin ödeme alanları geçersiz.';
+    end if;
+    return new;
+  end if;
   if exists (
     select 1 from jsonb_array_elements(coalesce(new.snapshot->'items','[]'::jsonb)) i
     join public.products p on p.id=i->>'productId'
