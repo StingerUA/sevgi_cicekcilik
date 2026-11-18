@@ -7,7 +7,7 @@ import {categoryCopy,translate} from '../../lib/i18n';
 import {useStore} from '../../lib/store';
 
 type SellerOrder={
- orderId:string;createdAt:string;orderStatus:string;paymentStatus:string;
+ orderId:string;createdAt:string;orderStatus:string;paymentStatus:string;address:{name:string;phone:string;district:string;line:string;details?:string};deliveryNote?:string;leaveAtDoor:boolean;noBell:boolean;
  items:{name:string;quantity:number;unit:string;price:number;image:string;productId:string;variantId:string; sellerBasePrice:number;platformCommission:number}[];
  grossTotal:number;commissionTotal:number;sellerEarnings:number;
  fulfilmentStatus:'pending'|'preparing'|'shipped'|'delivered'|'cancelled';
@@ -28,7 +28,7 @@ const copy:Record<Locale,Record<string,string>>={
   products:'Ürünlerim',add:'Yeni ürün ekle',name:'Ürün adı',description:'Ürün açıklaması',category:'Kategori',origin:'Menşei / etiket',
   price:'Satıcının belirlediği fiyat (TL)',buyerPrice:'Alıcının göreceği fiyat',unit:'Birim / gramaj',stock:'Stok',images:'Ürün fotoğrafları',
   save:'Ürünü gönder',saving:'Gönderiliyor…',success:'Ürün Gooby incelemesine gönderildi.',ordersEmpty:'Henüz ücretli bir siparişiniz yok.',
-  productsEmpty:'Henüz ürün eklemediniz.',shipping:'Kargo bilgileri',prepare:'Hazırlanıyor',ship:'Kargoya ver',delivered:'Teslim edildi',
+  productsEmpty:'Henüz ürün eklemediniz.',shipping:'Kargo bilgileri',recipient:'Alıcı ve teslimat adresi',deliveryNote:'Sipariş notu',prepare:'Hazırlanıyor',ship:'Kargoya ver',delivered:'Teslim edildi',
   tracking:'Takip numarası',carrier:'Kargo firması',update:'Durumu güncelle',sent:'Sipariş bilgisi güncellendi.',
   whatsapp:'WhatsApp ile Gooby’ye ulaşın',error:'İşlem tamamlanamadı.',review:'Gooby incelemesi bekleniyor',
   basePrice:'Satıcı fiyatı',customerPrice:'Müşteri fiyatı'
@@ -41,7 +41,7 @@ const copy:Record<Locale,Record<string,string>>={
   products:'My products',add:'Add a product',name:'Product name',description:'Product description',category:'Category',origin:'Origin / label',
   price:'Your price (TL)',buyerPrice:'Customer price',unit:'Unit / size',stock:'Stock',images:'Product photos',
   save:'Submit product',saving:'Submitting…',success:'Product submitted for Gooby review.',ordersEmpty:'No paid orders yet.',
-  productsEmpty:'You have not added any products yet.',shipping:'Shipping details',prepare:'Preparing',ship:'Mark as shipped',delivered:'Delivered',
+  productsEmpty:'You have not added any products yet.',shipping:'Shipping details',recipient:'Recipient and delivery address',deliveryNote:'Order note',prepare:'Preparing',ship:'Mark as shipped',delivered:'Delivered',
   tracking:'Tracking number',carrier:'Carrier',update:'Update status',sent:'Order details updated.',
   whatsapp:'Contact Gooby on WhatsApp',error:'The operation could not be completed.',review:'Awaiting Gooby review',
   basePrice:'Seller price',customerPrice:'Customer price'
@@ -54,7 +54,7 @@ const copy:Record<Locale,Record<string,string>>={
   products:'Мои товары',add:'Добавить товар',name:'Название товара',description:'Описание товара',category:'Категория',origin:'Происхождение / метка',
   price:'Ваша цена (TL)',buyerPrice:'Цена для покупателя',unit:'Единица / размер',stock:'Остаток',images:'Фотографии товара',
   save:'Отправить товар',saving:'Отправка…',success:'Товар отправлен на проверку Gooby.',ordersEmpty:'Пока нет оплаченных заказов.',
-  productsEmpty:'Вы ещё не добавили товары.',shipping:'Информация о доставке',prepare:'Готовится',ship:'Передать в доставку',delivered:'Доставлено',
+  productsEmpty:'Вы ещё не добавили товары.',shipping:'Информация о доставке',recipient:'Получатель и адрес доставки',deliveryNote:'Комментарий к заказу',prepare:'Готовится',ship:'Передать в доставку',delivered:'Доставлено',
   tracking:'Трек-номер',carrier:'Служба доставки',update:'Обновить статус',sent:'Информация о заказе обновлена.',
   whatsapp:'Связаться с Gooby через WhatsApp',error:'Не удалось выполнить операцию.',review:'Ожидает проверки Gooby',
   basePrice:'Цена продавца',customerPrice:'Цена покупателю'
@@ -175,6 +175,7 @@ export default function SellerDashboard(){
    {dashboard.orders.length?dashboard.orders.map(order=><article className="order-card" key={order.orderId}>
     <div className="order-top"><div><b>#{order.orderId}</b><small>{new Date(order.createdAt).toLocaleString()}</small></div><strong>{money(order.grossTotal)}</strong><span className="status-badge">{order.fulfilmentStatus}</span></div>
     <div className="order-items">{order.items.map((item,i)=><div key={i}><img src={item.image} alt=""/><span><b>{item.name}</b><small>{item.quantity} × {item.unit}</small></span><strong>{money(item.price*item.quantity)}</strong></div>)}</div>
+    <section className="seller-order-address"><b>{text.recipient}</b><p>{order.address.name}<br/>{order.address.phone}<br/>{order.address.line}, {order.address.district}{order.address.details?(' · '+order.address.details):''}</p>{order.deliveryNote&&<p><b>{text.deliveryNote}:</b> {order.deliveryNote}</p>}{order.leaveAtDoor&&<small>Kapıya bırak / Leave at door</small>}{order.noBell&&<small> · Zili çalma / Do not ring</small>}</section>
     <p>{text.commission}: {money(order.commissionTotal)} · {text.earnings}: {money(order.sellerEarnings)}</p>
     {order.fulfilmentStatus==='pending'&&<button className="primary" onClick={()=>void updateOrder(order,'preparing')} disabled={busyOrder===order.orderId}>{text.prepare}</button>}
     {order.fulfilmentStatus==='preparing'&&<div className="form-grid"><label>{text.carrier}<input value={carrier[order.orderId]||''} onChange={e=>setCarrier(v=>({...v,[order.orderId]:e.target.value}))}/></label><label>{text.tracking}<input value={tracking[order.orderId]||''} onChange={e=>setTracking(v=>({...v,[order.orderId]:e.target.value}))}/></label><button className="primary" onClick={()=>void updateOrder(order,'shipped')} disabled={busyOrder===order.orderId}>{text.ship} <Truck size={16}/></button></div>}
