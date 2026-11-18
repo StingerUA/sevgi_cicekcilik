@@ -427,7 +427,7 @@ declare
   o public.orders; item jsonb; v record; s jsonb; address jsonb; coupon jsonb;
   items jsonb:='[]'; subtotal integer:=0; discount integer:=0; delivery integer;
   total integer; customer jsonb; old_payment private.payments;
-  demo_marketplace boolean:=current_setting('gooby.marketplace_demo',true)='true';
+  demo_marketplace boolean:=coalesce(current_setting('gooby.marketplace_demo',true),'false')='true';
 begin
   if u is null then raise exception 'Giriş yapın.'; end if;
   insert into public.customers(user_id) values(u) on conflict do nothing;
@@ -460,7 +460,7 @@ begin
     from public.variants vv join public.products p on p.id=vv.product_id
     where vv.product_id=item->>'productId' and vv.id=item->>'variantId' and vv.active
     for update of vv;
-    if not found or not v.published or v.stock<(item->>'quantity')::integer then
+    if not found or not v.published or not coalesce((v.data->>'retailEnabled')::boolean,true) or v.stock<(item->>'quantity')::integer then
       raise exception 'Stok değişti. Sepetinizi yenileyin.';
     end if;
     subtotal:=subtotal+v.price*(item->>'quantity')::integer;
