@@ -274,6 +274,13 @@ test('marketplace demo checkout adds exactly 10 percent and records seller earni
  const sellerOrder=dashboard.orders[0];
  assert.equal(sellerOrder.demoPayment,true);
  assert.equal(sellerOrder.transferStatus,'not_ready');
+ assert.equal(sellerOrder.address.phone,addr.phone);
+ await run('gooby_seller_order_update',[U,result.order.id,JSON.stringify({status:'preparing'})]);
+ assert.equal((await run('gooby_snapshot',[U,false])).orders[0].status,'Hazırlanıyor');
+ await run('gooby_seller_order_update',[U,result.order.id,JSON.stringify({status:'shipped',trackingCode:'DEMO-TRACK-1',shippingCarrier:'Demo courier'})]);
+ assert.equal((await run('gooby_snapshot',[U,false])).orders[0].status,'Yola çıktı');
+ await run('gooby_seller_order_update',[U,result.order.id,JSON.stringify({status:'delivered'})]);
+ assert.equal((await run('gooby_snapshot',[U,false])).orders[0].status,'Teslim edildi');
  const financial=(await sql("select gross_total,commission_total,seller_earnings,transfer_status from public.marketplace_seller_orders")).rows[0];
  assert.deepEqual(financial,{gross_total:11000,commission_total:1000,seller_earnings:10000,transfer_status:'not_ready'});
 });
