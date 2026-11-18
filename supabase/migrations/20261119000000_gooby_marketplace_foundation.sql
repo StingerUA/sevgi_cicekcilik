@@ -559,6 +559,9 @@ begin
     'currency','TRY','paymentId',token,'state','paid',
     'details',jsonb_build_object('provider','marketplace_demo','demo',true,'realFunds',false)
   ));
+  -- Demo orders exercise the seller workflow but never consume real stock.
+  -- release_stock is idempotent and records stock_released to prevent double returns.
+  perform private.release_stock(oid);
   select private.order_view(o) into settled from public.orders o where o.id=oid;
   return jsonb_build_object('order',settled,'demo',true,'realFunds',false);
 end $$;
