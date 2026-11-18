@@ -385,6 +385,7 @@ begin
       'published',p.published,
       'revision',p.revision,
       'sellerId',p.seller_id,
+      'sellerName',(select s.store_name from public.marketplace_sellers s where s.id=p.seller_id),
       'variants',(
         select coalesce(jsonb_agg(
           jsonb_strip_nulls(
