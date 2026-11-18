@@ -9,7 +9,7 @@ type Seller={id:string;displayName:string;sellerType:'individual'|'company';phon
 type Dashboard={seller:Seller|null;products:Product[];orders:{id:string;createdAt:string;status:string;paymentStatus:string;items:{name:string;quantity:number;price:number;unit:string}[];total:number;sellerAmount:number;commissionAmount:number;address:{name:string;phone:string;line:string;district:string};note:string}[];stats:{demoOrders:number;grossSales:number;commission:number;sellerRevenue:number};demoMode:boolean;commissionRate:number};
 const blank:Dashboard={seller:null,products:[],orders:[],stats:{demoOrders:0,grossSales:0,commission:0,sellerRevenue:0},demoMode:true,commissionRate:.1};
 export default function SellerPortal(){
- const {live,toast}=useStore();
+ const {live,toast}=useStore();const client=live?.client;
  const [dashboard,setDashboard]=useState<Dashboard>(blank);
  const [loading,setLoading]=useState(true);
  const [busy,setBusy]=useState(false);
@@ -28,16 +28,16 @@ export default function SellerPortal(){
  const [imageUrl,setImageUrl]=useState('');
  const [editing,setEditing]=useState<string|null>(null);
  const api=useCallback(async<T,>(path:string,body?:unknown):Promise<T>=>{
-  if(!live)throw Error('Canlı mağaza oturumu bulunamadı.');
-  const {data,error}=await live.client.auth.getSession();
+  if(!client)throw Error('Canlı mağaza oturumu bulunamadı.');
+  const {data,error}=await client.auth.getSession();
   if(error||!data.session?.access_token)throw Error('İşlem için giriş yapın.');
   const response=await fetch(path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+data.session.access_token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'});
   const result=await response.json() as T&{error?:string};
   if(!response.ok)throw Error(result.error||'İşlem tamamlanamadı.');
   return result;
- },[live]);
+ },[client]);
  const refresh=useCallback(async()=>{setLoading(true);try{setDashboard(await api<Dashboard>('/api/seller/dashboard'));}catch(e){setError(e instanceof Error?e.message:'Satıcı bilgileri yüklenemedi.');}finally{setLoading(false);}},[api]);
- useEffect(()=>{if(live?.user)void refresh();else setLoading(false);},[live?.user,refresh]);
+ useEffect(()=>{if(live?.user)void refresh();else setLoading(false);},[live?.user?.id,refresh]);
  async function apply(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{await api('/api/seller/apply',{displayName,sellerType,phone});await refresh();toast('Satıcı başvurunuz alındı. İnceleme sonrası durumunuz burada görünecek.');}catch(e){setError(e instanceof Error?e.message:'Başvuru gönderilemedi.');}finally{setBusy(false);}}
  function resetForm(){setEditing(null);setName('');setDescription('');setCategory('gida-icecek');setOrigin('');setPrice('100');setStock('10');setUnit('1 adet');setImage(null);setImageUrl('');}
  async function saveProduct(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{
