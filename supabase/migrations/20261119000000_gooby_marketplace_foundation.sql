@@ -69,7 +69,7 @@ revoke all on public.marketplace_settings from public,anon,authenticated;
 grant all on public.marketplace_settings to service_role;
 
 create function public.gooby_marketplace_seller_enabled(p_seller uuid) returns boolean
-language sql stable security definer set search_path='' as $
+language sql stable security definer set search_path='' as $$
   select coalesce((
     select s.status='approved' and (
       m.demo_payments_enabled or (s.payout_enabled and m.payments_enabled)
@@ -77,7 +77,7 @@ language sql stable security definer set search_path='' as $
     from public.marketplace_sellers s cross join public.marketplace_settings m
     where s.id=p_seller and m.id
   ),false)
-$;
+$$;
 revoke execute on function public.gooby_marketplace_seller_enabled(uuid) from public;
 grant execute on function public.gooby_marketplace_seller_enabled(uuid) to anon,authenticated,service_role;
 
@@ -94,19 +94,19 @@ alter policy public_products on public.products
   ));
 
 create function private.marketplace_product_publish_guard() returns trigger
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 begin
   if new.seller_id is not null and new.published and not public.gooby_marketplace_seller_enabled(new.seller_id) then
     raise exception 'Üçüncü taraf satıcı ürünleri yalnızca onaylı satıcılar için ve demo/PayTR Pazaryeri ödeme modu açıkken yayınlanabilir.';
   end if;
   return new;
-end $;
+end $$;
 create trigger marketplace_product_publish_guard
 before insert or update of seller_id,published on public.products
 for each row execute function private.marketplace_product_publish_guard();
 
 create function private.marketplace_order_payment_guard() returns trigger
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 begin
   if exists (
     select 1
@@ -118,7 +118,7 @@ begin
     raise exception 'Üçüncü taraf satıcı ödemeleri henüz etkin değil.';
   end if;
   return new;
-end $;
+end $$;
 create trigger marketplace_order_payment_guard
 before insert on public.orders for each row
 execute function private.marketplace_order_payment_guard();
@@ -319,7 +319,7 @@ begin
 end $$;
 
 create function private.marketplace_seller_admin_list(u uuid) returns jsonb
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare actor_role text:=private.role_for(u); result jsonb;
 begin
   if actor_role is null or actor_role not in ('owner','manager') then
@@ -336,12 +336,12 @@ begin
   ),'[]'::jsonb) into result
   from public.marketplace_sellers s;
   return result;
-end $;
+end $$;
 
 create function public.gooby_seller_admin_list(p_user uuid) returns jsonb
-language sql security invoker set search_path='' as $
+language sql security invoker set search_path='' as $$
   select private.marketplace_seller_admin_list(p_user)
-$;
+$$;
 revoke execute on function private.marketplace_seller_admin_list(uuid),
   public.gooby_seller_admin_list(uuid) from public,anon,authenticated;
 grant execute on function public.gooby_seller_admin_list(uuid) to service_role;
@@ -368,7 +368,7 @@ begin
   return to_jsonb(line);
 end $$;
 
-create or replace function private.snapshot(u uuid,admin_scope boolean default false) returns jsonb language plpgsql security definer set search_path='' as $
+create or replace function private.snapshot(u uuid,admin_scope boolean default false) returns jsonb language plpgsql security definer set search_path='' as $$
 declare r text:=private.role_for(u); c jsonb; p jsonb; os jsonb; ts jsonb;
 begin
  if admin_scope and r is null then raise exception 'Yönetim yetkisi gerekiyor.'; end if;
@@ -400,10 +400,10 @@ begin
   'delivery',(select data||jsonb_build_object('revision',revision) from public.shop_settings where id),
   'customer',c,'orders',os,'tickets',ts,'role',r
  );
-end $;
+end $$;
 
 create or replace function private.reserve(u uuid,k uuid,d jsonb,is_test boolean) returns jsonb
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare
   o public.orders; item jsonb; v record; s jsonb; address jsonb; coupon jsonb;
   items jsonb:='[]'; subtotal integer:=0; discount integer:=0; delivery integer;
@@ -481,10 +481,10 @@ begin
   )) returning * into o;
   insert into private.payments(order_id) values(o.id);
   return jsonb_build_object('created',true,'order',private.order_view(o));
-end $;
+end $$;
 
 create function private.marketplace_demo_checkout(u uuid,k uuid,d jsonb) returns jsonb
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare
   item_count integer;
   seller_count integer;
@@ -534,18 +534,18 @@ begin
   ));
   select private.order_view(o) into settled from public.orders o where o.id=oid;
   return jsonb_build_object('order',settled,'demo',true,'realFunds',false);
-end $;
+end $$;
 
 create function public.gooby_marketplace_demo_checkout(p_user uuid,p_key uuid,p_data jsonb) returns jsonb
-language sql security invoker set search_path='' as $
+language sql security invoker set search_path='' as $$
   select private.marketplace_demo_checkout(p_user,p_key,p_data)
-$;
+$$;
 revoke execute on function private.marketplace_demo_checkout(uuid,uuid,jsonb),
   public.gooby_marketplace_demo_checkout(uuid,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.gooby_marketplace_demo_checkout(uuid,uuid,jsonb) to service_role;
 
 create function private.marketplace_seller_product_review(u uuid,pid text,make_public boolean) returns jsonb
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare actor_role text:=private.role_for(u); product_row public.products; seller public.marketplace_sellers;
 begin
   if actor_role is null or actor_role not in ('owner','manager','catalog') then
@@ -565,12 +565,12 @@ begin
   update public.products set published=make_public,revision=revision+1,updated_at=now()
   where id=pid returning * into product_row;
   return product_row.data||jsonb_build_object('id',product_row.id,'published',product_row.published,'revision',product_row.revision,'sellerId',product_row.seller_id);
-end $;
+end $$;
 
 create function public.gooby_seller_product_review(p_user uuid,p_product text,p_published boolean) returns jsonb
-language sql security invoker set search_path='' as $
+language sql security invoker set search_path='' as $$
   select private.marketplace_seller_product_review(p_user,p_product,p_published)
-$;
+$$;
 revoke execute on function private.marketplace_seller_product_review(uuid,text,boolean),
   public.gooby_seller_product_review(uuid,text,boolean) from public,anon,authenticated;
 grant execute on function public.gooby_seller_product_review(uuid,text,boolean) to service_role;
