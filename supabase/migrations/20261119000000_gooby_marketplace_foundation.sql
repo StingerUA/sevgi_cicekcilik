@@ -208,6 +208,10 @@ begin
       'fulfilmentStatus',so.fulfilment_status,'trackingCode',so.tracking_code,
       'shippingCarrier',so.shipping_carrier,'transferStatus',so.transfer_status,
       'transferReference',so.transfer_reference,
+      'address',o.snapshot->'address',
+      'deliveryNote',o.snapshot->>'note',
+      'leaveAtDoor',coalesce((o.snapshot->>'leaveAtDoor')::boolean,false),
+      'noBell',coalesce((o.snapshot->>'noBell')::boolean,false),
       'demoPayment',o.test
     ) order by o.created_at desc
   ),'[]'::jsonb) into order_rows
