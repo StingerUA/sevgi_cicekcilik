@@ -539,6 +539,37 @@ revoke execute on function private.marketplace_demo_checkout(uuid,uuid,jsonb),
   public.gooby_marketplace_demo_checkout(uuid,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.gooby_marketplace_demo_checkout(uuid,uuid,jsonb) to service_role;
 
+create function private.marketplace_seller_product_review(u uuid,pid text,make_public boolean) returns jsonb
+language plpgsql security definer set search_path='' as $
+declare actor_role text:=private.role_for(u); product_row public.products; seller public.marketplace_sellers;
+begin
+  if actor_role is null or actor_role not in ('owner','manager','catalog') then
+    raise exception 'Satıcı ürünlerini incelemek için katalog yetkisi gerekiyor.';
+  end if;
+  select * into product_row from public.products where id=pid for update;
+  if not found or product_row.seller_id is null then
+    raise exception 'Üçüncü taraf satıcı ürünü bulunamadı.';
+  end if;
+  select * into seller from public.marketplace_sellers where id=product_row.seller_id;
+  if not found or seller.status <> 'approved' then
+    raise exception 'Ürün yayınlanmadan önce satıcı hesabı onaylanmalıdır.';
+  end if;
+  if make_public and not public.gooby_marketplace_seller_enabled(seller.id) then
+    raise exception 'Satıcı demo ödeme modu etkin değil.';
+  end if;
+  update public.products set published=make_public,revision=revision+1,updated_at=now()
+  where id=pid returning * into product_row;
+  return product_row.data||jsonb_build_object('id',product_row.id,'published',product_row.published,'revision',product_row.revision,'sellerId',product_row.seller_id);
+end $;
+
+create function public.gooby_seller_product_review(p_user uuid,p_product text,p_published boolean) returns jsonb
+language sql security invoker set search_path='' as $
+  select private.marketplace_seller_product_review(p_user,p_product,p_published)
+$;
+revoke execute on function private.marketplace_seller_product_review(uuid,text,boolean),
+  public.gooby_seller_product_review(uuid,text,boolean) from public,anon,authenticated;
+grant execute on function public.gooby_seller_product_review(uuid,text,boolean) to service_role;
+
 create function public.gooby_seller_dashboard(p_user uuid) returns jsonb
 language sql security invoker set search_path='' as $$
   select private.marketplace_seller_dashboard(p_user)
