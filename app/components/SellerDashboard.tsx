@@ -61,7 +61,7 @@ const copy:Record<Locale,Record<string,string>>={
  }
 };
 export default function SellerDashboard(){
- const {live,toast,store}=useStore();
+ const {live,toast,store,setStore}=useStore();
  const [language,setLanguage]=useState<Locale>(store.preferences.language||'tr');
  const [dashboard,setDashboard]=useState<Dashboard|null>(null);
  const [loading,setLoading]=useState(true);
@@ -145,7 +145,7 @@ export default function SellerDashboard(){
  if(!dashboard)return <main className="page-section"><Link className="text-button" href="/"><ArrowLeft size={16}/>{text.back}</Link><h1>{text.title}</h1><p>{text.pending}</p><a className="primary" href="https://wa.me/905327464373">{text.whatsapp}</a></main>;
  const approved=dashboard.seller.status==='approved';
  return <main className="page-section seller-dashboard">
-  <div className="admin-title"><div><span className="eyebrow">GOOBY SANAL MARKET</span><h1>{text.title}</h1><p>{dashboard.seller.store_name}</p></div><div className="button-group"><label className="muted">Language <select value={language} onChange={e=>setLanguage(e.target.value as Locale)}><option value="tr">Türkçe</option><option value="en">English</option><option value="ru">Русский</option></select></label><Link className="outline" href="/"><ArrowLeft size={16}/>{text.back}</Link></div></div>
+  <div className="admin-title"><div><span className="eyebrow">GOOBY SANAL MARKET</span><h1>{text.title}</h1><p>{dashboard.seller.store_name}</p></div><div className="button-group"><label className="muted">Language <select value={language} onChange={e=>{const next=e.target.value as Locale;setLanguage(next);void setStore(s=>({...s,preferences:{...s.preferences,language:next}}));}}><option value="tr">Türkçe</option><option value="en">English</option><option value="ru">Русский</option></select></label><Link className="outline" href="/"><ArrowLeft size={16}/>{text.back}</Link></div></div>
   {!approved&&<section className="admin-panel"><h2>{text.pending}</h2><a href="https://wa.me/905327464373">{text.whatsapp}</a></section>}
   {approved&&!dashboard.seller.payout_enabled&&<section className="admin-panel"><p>{text.disabled}</p></section>}
   <div className="account-grid seller-stats">
