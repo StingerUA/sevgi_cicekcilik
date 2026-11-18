@@ -45,7 +45,7 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
   ctx.waitUntil(cache().delete(new Request(url.origin+'/api/catalog')));
   return json({product});
  }
- if(/^\\/api\\/seller\\/orders\\/[a-f0-9-]+$/.test(path)&&request.method==='PATCH'){
+ if(/^\/api\/seller\/orders\/[a-f0-9-]+$/.test(path)&&request.method==='PATCH'){
   sameOrigin(request,env);const user=await authenticate(request,env);
   const orderId=z.string().uuid().parse(path.split('/')[4]);
   const body=sellerOrderUpdate.parse(await readJSON(request,4096));
