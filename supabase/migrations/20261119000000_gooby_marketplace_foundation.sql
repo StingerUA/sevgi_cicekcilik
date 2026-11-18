@@ -114,8 +114,8 @@ begin
     join public.products p on p.id=item->>'productId'
     where p.seller_id is not null
   ) and not (
-    select demo_payments_enabled or payments_enabled
-    from public.marketplace_settings where id
+    current_setting('gooby.marketplace_demo',true)='true'
+    or (select payments_enabled from public.marketplace_settings where id)
   ) then
     raise exception 'Üçüncü taraf satıcı ödemeleri henüz etkin değil.';
   end if;
@@ -365,6 +365,38 @@ begin
   return to_jsonb(line);
 end $$;
 
+create or replace function private.snapshot(u uuid,admin_scope boolean default false) returns jsonb language plpgsql security definer set search_path='' as $
+declare r text:=private.role_for(u); c jsonb; p jsonb; os jsonb; ts jsonb;
+begin
+ if admin_scope and r is null then raise exception 'Yönetim yetkisi gerekiyor.'; end if;
+ select data into c from public.customers where user_id=u;
+ select coalesce(jsonb_agg(x),'[]') into p from (
+  select p.data||jsonb_build_object(
+   'id',p.id,'published',p.published,'revision',p.revision,'sellerId',p.seller_id,
+   'variants',(select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+    'id',v.id,'label',v.label,'price',v.price,'sellerBasePrice',v.seller_base_price,
+    'oldPrice',v.old_price,'stock',v.stock
+   )) order by v.id),'[]') from public.variants v where v.product_id=p.id and v.active)
+  ) x from public.products p
+  where (p.published or admin_scope) order by p.updated_at desc limit 1000
+ ) q;
+ select coalesce(jsonb_agg(private.order_view(o)),'[]') into os from (
+  select * from public.orders where user_id=u or (admin_scope and r in ('owner','manager','fulfilment'))
+  order by created_at desc,id desc limit 100
+ ) o;
+ select coalesce(jsonb_agg(t.data||jsonb_build_object('id',t.id,'status',t.status,'createdAt',t.created_at)),'[]')
+ into ts from (
+  select * from public.tickets where user_id=u or (admin_scope and r in ('owner','manager','fulfilment'))
+  order by created_at desc limit 100
+ ) t;
+ return jsonb_build_object(
+  'products',p,
+  'campaigns',(select coalesce(jsonb_agg(data),'[]') from public.campaigns where admin_scope or (data->>'active')::boolean),
+  'delivery',(select data||jsonb_build_object('revision',revision) from public.shop_settings where id),
+  'customer',c,'orders',os,'tickets',ts,'role',r
+ );
+end $;
+
 create function private.marketplace_demo_checkout(u uuid,k uuid,d jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $
 declare
@@ -393,8 +425,18 @@ begin
     raise exception 'Demo ödeme yalnızca onaylı üçüncü taraf satıcı ürünleri içindir. Gooby ürünlerini ayrı sipariş edin.';
   end if;
 
-  reserved := private.reserve(u,k,d,true);
+  -- The normal reserve function is reused, but its Gooby-only delivery fee is
+  -- removed below. Seller delivery is handled by the seller, not by Gooby.
+  perform set_config('gooby.marketplace_demo','true',true);
+  reserved := private.reserve(u,k,d-'expectedTotal',true);
   oid := (reserved->'order'->>'id')::uuid;
+  update public.orders
+  set total=subtotal-discount,
+      snapshot=snapshot||jsonb_build_object(
+        'delivery',0,'total',subtotal-discount,
+        'paymentMethod','marketplace_demo','demoPayment',true
+      )
+  where id=oid;
   token := 'marketplace-demo:'||replace(oid::text,'-','');
   perform private.payment_action('attach',jsonb_build_object(
     'orderId',oid,'token',token,'checkoutUrl',null
@@ -404,9 +446,6 @@ begin
     'currency','TRY','paymentId',token,'state','paid',
     'details',jsonb_build_object('provider','marketplace_demo','demo',true,'realFunds',false)
   ));
-  update public.orders
-  set snapshot=snapshot||jsonb_build_object('paymentMethod','marketplace_demo','demoPayment',true)
-  where id=oid;
   select private.order_view(o) into settled from public.orders o where o.id=oid;
   return jsonb_build_object('order',settled,'demo',true,'realFunds',false);
 end $;
