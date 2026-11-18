@@ -378,7 +378,9 @@ begin
     'oldPrice',v.old_price,'stock',v.stock
    )) order by v.id),'[]') from public.variants v where v.product_id=p.id and v.active)
   ) x from public.products p
-  where (p.published or admin_scope) order by p.updated_at desc limit 1000
+  where (p.published or admin_scope)
+    and (admin_scope or p.seller_id is null or public.gooby_marketplace_seller_enabled(p.seller_id))
+  order by p.updated_at desc limit 1000
  ) q;
  select coalesce(jsonb_agg(private.order_view(o)),'[]') into os from (
   select * from public.orders where user_id=u or (admin_scope and r in ('owner','manager','fulfilment'))
