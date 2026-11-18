@@ -1,0 +1,311 @@
+-- Multi-vendor foundation. Seller payouts remain disabled until PayTR Pazaryeri
+-- is enabled for the merchant and the dedicated marketplace adapter is deployed.
+create table public.marketplace_sellers (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users(id) on delete cascade,
+  store_name text not null check (length(btrim(store_name)) between 2 and 120),
+  seller_type text not null check (seller_type in ('individual','company')),
+  contact_phone text not null check (length(btrim(contact_phone)) between 10 and 30),
+  status text not null default 'pending' check (status in ('pending','approved','rejected','suspended')),
+  payout_enabled boolean not null default false,
+  paytr_submerchant_id text,
+  shipping_fee integer not null default 0 check (shipping_fee >= 0 and shipping_fee <= 10000000),
+  free_shipping_over integer check (free_shipping_over is null or free_shipping_over > 0),
+  shipping_regions jsonb not null default '[]'::jsonb check (jsonb_typeof(shipping_regions) = 'array'),
+  shipping_notes text not null default '' check (length(shipping_notes) <= 1000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (not payout_enabled or (status = 'approved' and nullif(btrim(paytr_submerchant_id),'') is not null))
+);
+
+alter table public.products
+  add column seller_id uuid references public.marketplace_sellers(id) on delete restrict;
+
+alter table public.variants
+  add column seller_base_price integer check (seller_base_price is null or seller_base_price > 0),
+  add column platform_commission_bps integer check (platform_commission_bps is null or platform_commission_bps = 1000);
+
+create index marketplace_sellers_status on public.marketplace_sellers(status,created_at desc);
+create index products_seller on public.products(seller_id,updated_at desc) where seller_id is not null;
+
+-- Seller-owned orders are immutable financial snapshots derived from the reserved
+-- order, not from current catalogue prices. PayTR transfer state is deliberately
+-- separate from fulfilment state.
+create table public.marketplace_seller_orders (
+  order_id uuid not null references public.orders(id) on delete restrict,
+  seller_id uuid not null references public.marketplace_sellers(id) on delete restrict,
+  items jsonb not null check (jsonb_typeof(items) = 'array'),
+  gross_total integer not null check (gross_total >= 0),
+  commission_total integer not null check (commission_total >= 0),
+  seller_earnings integer not null check (seller_earnings >= 0),
+  fulfilment_status text not null default 'pending' check (fulfilment_status in ('pending','preparing','shipped','delivered','cancelled')),
+  tracking_code text not null default '' check (length(tracking_code) <= 120),
+  shipping_carrier text not null default '' check (length(shipping_carrier) <= 120),
+  transfer_status text not null default 'not_ready' check (transfer_status in ('not_ready','ready','requested','paid','failed','refunded')),
+  transfer_reference text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key(order_id,seller_id),
+  check (gross_total = commission_total + seller_earnings)
+);
+
+create index marketplace_seller_orders_seller_created on public.marketplace_seller_orders(seller_id,created_at desc);
+create index marketplace_seller_orders_transfer on public.marketplace_seller_orders(transfer_status,updated_at) where transfer_status <> 'paid';
+
+alter table public.marketplace_sellers enable row level security;
+alter table public.marketplace_seller_orders enable row level security;
+revoke all on public.marketplace_sellers, public.marketplace_seller_orders from public, anon, authenticated;
+grant all on public.marketplace_sellers, public.marketplace_seller_orders to service_role;
+
+-- Public catalog can expose seller listings only after the seller is approved and
+-- the PayTR marketplace submerchant has been enabled for that seller.
+alter policy public_products on public.products
+  using (published and (
+    seller_id is null or exists (
+      select 1 from public.marketplace_sellers s
+      where s.id = seller_id and s.status = 'approved' and s.payout_enabled
+    )
+  ));
+
+create function private.marketplace_variant_price() returns trigger
+language plpgsql set search_path='' as $$
+declare owner_id uuid;
+begin
+  select seller_id into owner_id from public.products where id = new.product_id;
+  if owner_id is not null then
+    if new.seller_base_price is null or new.seller_base_price <= 0 then
+      raise exception 'Satıcı ürünleri için satıcı fiyatı zorunludur.';
+    end if;
+    new.platform_commission_bps := 1000;
+    -- 10% is added to the seller's entered price; round up to a whole kuruş.
+    new.price := new.seller_base_price + ((new.seller_base_price::bigint * 1000 + 9999) / 10000)::integer;
+  else
+    new.seller_base_price := null;
+    new.platform_commission_bps := null;
+  end if;
+  return new;
+end $$;
+
+create trigger marketplace_variant_price
+before insert or update of product_id, price, seller_base_price, platform_commission_bps
+on public.variants for each row execute function private.marketplace_variant_price();
+
+create function private.capture_marketplace_order() returns trigger
+language plpgsql set search_path='' as $$
+declare row record;
+begin
+  for row in
+    select
+      p.seller_id,
+      jsonb_agg(
+        item.value || jsonb_build_object(
+          'sellerId', p.seller_id,
+          'sellerBasePrice', v.seller_base_price,
+          'platformCommission', v.price - v.seller_base_price,
+          'sellerEarning', v.seller_base_price
+        ) order by item.ordinality
+      ) as items,
+      sum(v.price * (item.value->>'quantity')::integer)::integer as gross_total,
+      sum(v.seller_base_price * (item.value->>'quantity')::integer)::integer as seller_earnings
+    from jsonb_array_elements(coalesce(new.snapshot->'items','[]'::jsonb)) with ordinality item(value,ordinality)
+    join public.products p on p.id = item.value->>'productId'
+    join public.variants v on v.product_id = p.id and v.id = item.value->>'variantId'
+    where p.seller_id is not null
+    group by p.seller_id
+  loop
+    insert into public.marketplace_seller_orders(
+      order_id,seller_id,items,gross_total,commission_total,seller_earnings
+    ) values (
+      new.id,row.seller_id,row.items,row.gross_total,row.gross_total-row.seller_earnings,row.seller_earnings
+    );
+  end loop;
+  return new;
+end $$;
+
+create trigger marketplace_order_snapshot
+after insert on public.orders for each row
+execute function private.capture_marketplace_order();
+
+create function private.marketplace_seller_dashboard(u uuid) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare seller public.marketplace_sellers; result jsonb; product_rows jsonb; order_rows jsonb;
+begin
+  select * into seller from public.marketplace_sellers where user_id = u;
+  if not found then raise exception 'Gooby satıcı hesabı bulunamadı.'; end if;
+
+  select coalesce(jsonb_agg(
+    p.data || jsonb_build_object(
+      'id',p.id,'published',p.published,'revision',p.revision,
+      'variants',(select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+        'id',v.id,'label',v.label,'price',v.price,'sellerBasePrice',v.seller_base_price,
+        'oldPrice',v.old_price,'stock',v.stock
+      )) order by v.id),'[]'::jsonb) from public.variants v where v.product_id=p.id and v.active)
+    ) order by p.updated_at desc
+  ),'[]'::jsonb) into product_rows
+  from public.products p where p.seller_id=seller.id;
+
+  select coalesce(jsonb_agg(
+    jsonb_build_object(
+      'orderId',so.order_id,'createdAt',o.created_at,'orderStatus',o.status,
+      'paymentStatus',o.payment_status,'items',so.items,'grossTotal',so.gross_total,
+      'commissionTotal',so.commission_total,'sellerEarnings',so.seller_earnings,
+      'fulfilmentStatus',so.fulfilment_status,'trackingCode',so.tracking_code,
+      'shippingCarrier',so.shipping_carrier,'transferStatus',so.transfer_status,
+      'transferReference',so.transfer_reference
+    ) order by o.created_at desc
+  ),'[]'::jsonb) into order_rows
+  from public.marketplace_seller_orders so
+  join public.orders o on o.id=so.order_id
+  where so.seller_id=seller.id and o.payment_status in ('paid','refund_pending','refunded');
+
+  select jsonb_build_object(
+    'seller',to_jsonb(seller)-'paytr_submerchant_id',
+    'products',product_rows,
+    'orders',order_rows,
+    'stats',jsonb_build_object(
+      'paidOrders',count(*) filter (where o.payment_status='paid'),
+      'grossSales',coalesce(sum(so.gross_total) filter (where o.payment_status='paid'),0),
+      'commission',coalesce(sum(so.commission_total) filter (where o.payment_status='paid'),0),
+      'sellerEarnings',coalesce(sum(so.seller_earnings) filter (where o.payment_status='paid'),0),
+      'unitsSold',coalesce(sum((select sum((x->>'quantity')::integer) from jsonb_array_elements(so.items) x)) filter (where o.payment_status='paid'),0)
+    )
+  ) into result
+  from public.marketplace_seller_orders so
+  join public.orders o on o.id=so.order_id
+  where so.seller_id=seller.id;
+  if result is null then
+    result:=jsonb_build_object('seller',to_jsonb(seller)-'paytr_submerchant_id','products',product_rows,'orders',order_rows,'stats',jsonb_build_object('paidOrders',0,'grossSales',0,'commission',0,'sellerEarnings',0,'unitsSold',0));
+  end if;
+  return result;
+end $$;
+
+create function private.marketplace_seller_product_save(u uuid,d jsonb) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare seller public.marketplace_sellers; existing public.products; v jsonb; base integer; result jsonb;
+begin
+  select * into seller from public.marketplace_sellers where user_id=u for update;
+  if not found or seller.status <> 'approved' then raise exception 'Ürün eklemek için onaylı satıcı hesabı gerekiyor.'; end if;
+  if jsonb_typeof(d->'variants') <> 'array' or jsonb_array_length(d->'variants') not between 1 and 20 then raise exception 'Ürün seçeneklerini kontrol edin.'; end if;
+
+  select * into existing from public.products where id=d->>'id' for update;
+  if found then
+    if existing.seller_id <> seller.id then raise exception 'Bu ürün başka bir mağazaya ait.'; end if;
+    if existing.revision <> coalesce((d->>'revision')::integer,-1) then raise exception 'Ürün değişti. Yenileyip tekrar kaydedin.'; end if;
+    update public.products set
+      data=d-'variants'-'revision'-'published'-'featured',
+      published=false,revision=revision+1,updated_at=now()
+    where id=existing.id;
+  else
+    if coalesce((d->>'revision')::integer,0) <> 0 then raise exception 'Ürün bulunamadı.'; end if;
+    insert into public.products(id,data,published,seller_id)
+    values(d->>'id',d-'variants'-'revision'-'published'-'featured',false,seller.id);
+  end if;
+
+  update public.variants set active=false where product_id=d->>'id';
+  for v in select value from jsonb_array_elements(d->'variants') loop
+    base := (v->>'sellerBasePrice')::integer;
+    insert into public.variants(product_id,id,label,price,old_price,stock,active,seller_base_price,platform_commission_bps)
+    values(d->>'id',v->>'id',v->>'label',base,nullif(v->>'oldPrice','')::integer,(v->>'stock')::integer,true,base,1000)
+    on conflict(product_id,id) do update set
+      label=excluded.label,price=excluded.price,old_price=excluded.old_price,
+      stock=excluded.stock,active=true,seller_base_price=excluded.seller_base_price,
+      platform_commission_bps=1000;
+  end loop;
+
+  select data || jsonb_build_object(
+    'id',id,'published',published,'revision',revision,
+    'variants',(select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+      'id',v.id,'label',v.label,'price',v.price,'sellerBasePrice',v.seller_base_price,
+      'oldPrice',v.old_price,'stock',v.stock
+    )) order by v.id),'[]'::jsonb) from public.variants v where v.product_id=products.id and v.active)
+  ) into result from public.products where id=d->>'id';
+  return result;
+end $$;
+
+create function private.marketplace_seller_admin(u uuid,a text,d jsonb) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare actor_role text:=private.role_for(u); target uuid; seller public.marketplace_sellers; 
+begin
+  if actor_role is null or actor_role not in ('owner','manager') then raise exception 'Satıcı yönetimi için yönetici yetkisi gerekiyor.'; end if;
+  target := (d->>'userId')::uuid;
+  if not exists(select 1 from auth.users where id=target) then raise exception 'Kullanıcı bulunamadı.'; end if;
+  if a='create' then
+    insert into public.marketplace_sellers(user_id,store_name,seller_type,contact_phone)
+    values(target,btrim(d->>'storeName'),d->>'sellerType',btrim(d->>'contactPhone'))
+    on conflict(user_id) do update set
+      store_name=excluded.store_name,seller_type=excluded.seller_type,
+      contact_phone=excluded.contact_phone,updated_at=now()
+    returning * into seller;
+  elsif a='status' then
+    update public.marketplace_sellers set status=d->>'status',updated_at=now(),
+      payout_enabled=case when d->>'status'='suspended' then false else payout_enabled end
+    where user_id=target returning * into seller;
+    if not found then raise exception 'Satıcı hesabı bulunamadı.'; end if;
+  elsif a='paytr-enable' then
+    if actor_role <> 'owner' then raise exception 'PayTR satıcı bağlantısını yalnızca mağaza sahibi açabilir.'; end if;
+    update public.marketplace_sellers set
+      paytr_submerchant_id=btrim(d->>'paytrSubmerchantId'),payout_enabled=true,updated_at=now()
+    where user_id=target and status='approved'
+      and nullif(btrim(d->>'paytrSubmerchantId'),'') is not null
+    returning * into seller;
+    if not found then raise exception 'Onaylı satıcı veya geçerli PayTR alt mağaza kimliği bulunamadı.'; end if;
+  else
+    raise exception 'Geçersiz satıcı işlemi.';
+  end if;
+  return to_jsonb(seller)-'paytr_submerchant_id';
+end $$;
+
+create function private.marketplace_seller_order_update(u uuid,oid uuid,d jsonb) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare seller public.marketplace_sellers; line public.marketplace_seller_orders; o public.orders; next_status text:=d->>'status';
+begin
+  select * into seller from public.marketplace_sellers where user_id=u;
+  if not found or seller.status <> 'approved' then raise exception 'Onaylı satıcı hesabı gerekiyor.'; end if;
+  select * into line from public.marketplace_seller_orders where order_id=oid and seller_id=seller.id for update;
+  if not found then raise exception 'Satıcı siparişi bulunamadı.'; end if;
+  select * into o from public.orders where id=oid for update;
+  if o.payment_status <> 'paid' then raise exception 'Ödeme onaylanmadan sipariş hazırlanamaz.'; end if;
+  if (line.fulfilment_status,next_status) not in (
+    ('pending','preparing'),('preparing','shipped'),('shipped','delivered')
+  ) then raise exception 'Sipariş durumu sırayla güncellenmelidir.'; end if;
+  update public.marketplace_seller_orders set
+    fulfilment_status=next_status,
+    tracking_code=coalesce(d->>'trackingCode',tracking_code),
+    shipping_carrier=coalesce(d->>'shippingCarrier',shipping_carrier),
+    updated_at=now()
+  where order_id=oid and seller_id=seller.id returning * into line;
+  return to_jsonb(line);
+end $$;
+
+create function public.gooby_seller_dashboard(p_user uuid) returns jsonb
+language sql security invoker set search_path='' as $$
+  select private.marketplace_seller_dashboard(p_user)
+$$;
+create function public.gooby_seller_product_save(p_user uuid,p_data jsonb) returns jsonb
+language sql security invoker set search_path='' as $$
+  select private.marketplace_seller_product_save(p_user,p_data)
+$$;
+create function public.gooby_seller_admin(p_user uuid,p_action text,p_data jsonb) returns jsonb
+language sql security invoker set search_path='' as $$
+  select private.marketplace_seller_admin(p_user,p_action,p_data)
+$$;
+create function public.gooby_seller_order_update(p_user uuid,p_order uuid,p_data jsonb) returns jsonb
+language sql security invoker set search_path='' as $$
+  select private.marketplace_seller_order_update(p_user,p_order,p_data)
+$$;
+
+revoke execute on function private.marketplace_seller_dashboard(uuid),
+  private.marketplace_seller_product_save(uuid,jsonb),
+  private.marketplace_seller_admin(uuid,text,jsonb),
+  private.marketplace_seller_order_update(uuid,uuid,jsonb)
+from public,anon,authenticated;
+revoke execute on function public.gooby_seller_dashboard(uuid),
+  public.gooby_seller_product_save(uuid,jsonb),
+  public.gooby_seller_admin(uuid,text,jsonb),
+  public.gooby_seller_order_update(uuid,uuid,jsonb)
+from public,anon,authenticated;
+grant execute on function public.gooby_seller_dashboard(uuid),
+  public.gooby_seller_product_save(uuid,jsonb),
+  public.gooby_seller_admin(uuid,text,jsonb),
+  public.gooby_seller_order_update(uuid,uuid,jsonb)
+to service_role;
