@@ -86,6 +86,7 @@ begin
   if coalesce(length(trim(d->>'id')),0)<1 or jsonb_typeof(d->'variants')<>'array' or jsonb_array_length(d->'variants') not between 1 and 20 then raise exception 'Ürün bilgilerini kontrol edin.'; end if;
   select * into existing from public.products where id=d->>'id' for update;
   if found and existing.seller_id is distinct from s.id then raise exception 'Bu ürün bu satıcıya ait değil.'; end if;
+  if found and d->>'revision' is null then raise exception 'Ürün sürümü eksik.'; end if;
   if found and existing.revision<>(d->>'revision')::integer then raise exception 'Ürün değişti. Yenileyip tekrar kaydedin.'; end if;
   if not found and coalesce((d->>'revision')::integer,0)<>0 then raise exception 'Ürün bulunamadı.'; end if;
   insert into public.products(id,data,published,seller_id)
