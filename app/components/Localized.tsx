@@ -4,6 +4,11 @@ import type {Locale} from '../../lib/i18n';
 import {translateText} from '../../lib/localization';
 export default function Localized({locale,children}:{locale:Locale;children:ReactNode}){
  useEffect(()=>{
+  document.documentElement.lang=locale;
+  const titles={tr:'Gooby — Ege’nin lezzeti, kapınızda',en:'Gooby — Aegean flavours, delivered to your door',ru:'Gooby — Вкусы Эгейского побережья у вашей двери'};
+  const descriptions={tr:'Gooby ile peynir, zeytin, bal ve yöresel lezzetleri keşfedin.',en:'Discover cheeses, olives, honey and regional specialities with Gooby.',ru:'Откройте для себя сыры, оливки, мёд и местные продукты вместе с Gooby.'};
+  document.title=titles[locale];
+  const meta=document.querySelector('meta[name="description"]');if(meta)meta.setAttribute('content',descriptions[locale]);
   const element=document.getElementById('root');if(!element)return;
   const translateElement=(target:Node)=>{
    if(target.nodeType===Node.TEXT_NODE){
