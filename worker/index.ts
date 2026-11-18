@@ -43,7 +43,7 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
   const user=await authenticate(request,env),orderId=z.string().uuid().parse(path.split('/')[3]);
   const snapshot=await rpc<{orders:PaymentRecord['order'][]}>(env,'gooby_snapshot',{p_user:user.id,p_admin:false});
   const order=snapshot.orders.find(o=>o.id===orderId);if(!order)throw new HttpError(404,'Sipariş bulunamadı.');
-  const record=await rpc<PaymentRecord|null>(env,'gooby_order_payment',{p_order:orderId});if(!record)throw new HttpError(404,'Ödeme bulunamadı.');
+  if(order.paymentStatus==='demo_paid')return json({paymentStatus:'demo_paid',provider:'internal_demo',url:null,demo:true});const record=await rpc<PaymentRecord|null>(env,'gooby_order_payment',{p_order:orderId});if(!record)throw new HttpError(404,'Ödeme bulunamadı.');
   try{await reconcilePayment(env,record);}catch{/* Preserve stored state and allow a safe retry. */}
   const refreshed=await rpc<PaymentRecord>(env,'gooby_order_payment',{p_order:orderId});return json({paymentStatus:refreshed.order.paymentStatus,provider:isPaytr(refreshed)?'paytr':'iyzico',url:refreshed.order.paymentStatus==='pending'&&Date.parse(refreshed.order.expiresAt)>Date.now()?refreshed.payment.checkout_url:null});
  }
@@ -126,6 +126,9 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
  if(path==='/api/seller/orders/status'&&request.method==='POST'){
   sameOrigin(request,env);const user=await authenticate(request,env);const data=sellerOrderStatus.parse(await readJSON(request,8192));
   await rpc(env,'gooby_seller_order_status',{p_user:user.id,p_order:data.id,p_status:data.status});return json({ok:true});
+ }
+ if(path==='/api/seller/applications'&&request.method==='GET'){
+  const user=await authenticate(request,env);return json({sellers:await rpc(env,'gooby_seller_list',{p_user:user.id})});
  }
  if(path==='/api/seller/review'&&request.method==='POST'){
   sameOrigin(request,env);const user=await authenticate(request,env);const data=z.object({sellerId:z.string().uuid(),status:z.enum(['approved','rejected','suspended'])}).strict().parse(await readJSON(request,8192));
