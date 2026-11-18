@@ -290,7 +290,7 @@ test('demo seller checkout rejects mixed Gooby baskets and regular PayTR checkou
  const mixed={cart:[{productId:'seller-item',variantId:'standard',quantity:1},{productId:'cheese',variantId:'standard',quantity:1}],addressId:addr.id,coupon:'',note:'',leaveAtDoor:false,noBell:false,expectedTotal:0};
  await assert.rejects(run('gooby_marketplace_demo_checkout',[U,crypto.randomUUID(),JSON.stringify(mixed)]),/yalnızca onaylı üçüncü taraf satıcı ürünleri/);
  const regular={cart:[{productId:'seller-item',variantId:'standard',quantity:1}],addressId:addr.id,coupon:'',note:'',leaveAtDoor:false,noBell:false,expectedTotal:37900};
- await assert.rejects(reserve(U,crypto.randomUUID(),regular),/Pazaryeri bağlantısı henüz etkin değil/);
+ await assert.rejects(reserve(U,crypto.randomUUID(),regular),/Üçüncü taraf satıcı ödemeleri henüz etkin değil\./);
  assert.equal((await sql('select count(*)::int n from public.orders')).rows[0].n,0);
  assert.equal(await stock(),10);
 });
