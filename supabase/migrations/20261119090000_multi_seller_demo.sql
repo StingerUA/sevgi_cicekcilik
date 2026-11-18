@@ -205,3 +205,52 @@ revoke all on all functions in schema private from public,anon,authenticated;
 grant execute on all functions in schema private to service_role;
 revoke execute on function public.gooby_seller_apply(uuid,jsonb),public.gooby_seller_review(uuid,uuid,text),public.gooby_seller_product_save(uuid,jsonb),public.gooby_seller_product_hide(uuid,text),public.gooby_seller_demo_checkout(uuid,uuid,jsonb),public.gooby_seller_dashboard(uuid),public.gooby_seller_order_status(uuid,uuid,text) from public,anon,authenticated;
 grant execute on function public.gooby_seller_apply(uuid,jsonb),public.gooby_seller_review(uuid,uuid,text),public.gooby_seller_product_save(uuid,jsonb),public.gooby_seller_product_hide(uuid,text),public.gooby_seller_demo_checkout(uuid,uuid,jsonb),public.gooby_seller_dashboard(uuid),public.gooby_seller_order_status(uuid,uuid,text) to service_role;
+
+
+-- Include seller ownership in the public catalogue while keeping legacy Gooby items
+-- seller_id=null. Seller names are public storefront metadata, not private account data.
+create or replace function private.snapshot(u uuid,admin_scope boolean default false) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare r text:=private.role_for(u); c jsonb; p jsonb; os jsonb; ts jsonb;
+begin
+ if admin_scope and r is null then raise exception 'Yönetim yetkisi gerekiyor.'; end if;
+ select data into c from public.customers where user_id=u;
+ select coalesce(jsonb_agg(x),'[]') into p from (
+   select p.data||jsonb_build_object('id',p.id,'published',p.published,'revision',p.revision,
+     'sellerId',p.seller_id,'sellerName',coalesce(s.display_name,'Gooby'),
+     'variants',(select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id',v.id,'label',v.label,'price',v.price,'oldPrice',v.old_price,'stock',v.stock)) order by v.id),'[]') from public.variants v where v.product_id=p.id and v.active)
+   ) x
+   from public.products p left join public.sellers s on s.id=p.seller_id
+   where (p.published or admin_scope) order by p.updated_at desc limit 1000
+ ) q;
+ select coalesce(jsonb_agg(private.order_view(o)),'[]') into os from (
+   select * from public.orders where user_id=u or (admin_scope and r in ('owner','manager','fulfilment'))
+   order by created_at desc,id desc limit 100
+ ) o;
+ select coalesce(jsonb_agg(t.data||jsonb_build_object('id',t.id,'status',t.status,'createdAt',t.created_at)),'[]') into ts
+ from (select * from public.tickets where user_id=u or (admin_scope and r in ('owner','manager','fulfilment')) order by created_at desc limit 100) t;
+ return jsonb_build_object('products',p,'campaigns',(select coalesce(jsonb_agg(data),'[]') from public.campaigns where admin_scope or (data->>'active')::boolean),
+   'delivery',(select data||jsonb_build_object('revision',revision) from public.shop_settings where id),
+   'customer',c,'orders',os,'tickets',ts,'role',r);
+end $$;
+
+create or replace function private.order_view(o public.orders) returns jsonb
+language sql stable set search_path='' as $$
+ select o.snapshot||jsonb_build_object('id',o.id,'createdAt',o.created_at,'status',o.status,
+   'paymentStatus',o.payment_status,'test',o.test,'expiresAt',o.expires_at,
+   'paymentMethod',o.payment_method,'sellerId',o.seller_id,
+   'commissionAmount',o.commission_amount,'sellerAmount',o.seller_amount)
+$$;
+
+create function private.seller_list(u uuid) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare r text:=private.role_for(u); result jsonb;
+begin
+ if r not in ('owner','manager') then raise exception 'Satıcı yönetimi yetkisi gerekiyor.'; end if;
+ select coalesce(jsonb_agg(jsonb_build_object('id',id,'displayName',display_name,'sellerType',seller_type,'phone',phone,'status',status,'createdAt',created_at,'ownerUserId',owner_user_id) order by created_at desc),'[]')
+ into result from public.sellers;
+ return result;
+end $$;
+create function public.gooby_seller_list(p_user uuid) returns jsonb language sql security invoker set search_path='' as $$select private.seller_list(p_user)$$;
+revoke execute on function public.gooby_seller_list(uuid) from public,anon,authenticated;
+grant execute on function public.gooby_seller_list(uuid) to service_role;
