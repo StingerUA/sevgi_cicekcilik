@@ -113,10 +113,8 @@ begin
     from jsonb_array_elements(coalesce(new.snapshot->'items','[]'::jsonb)) item
     join public.products p on p.id=item->>'productId'
     where p.seller_id is not null
-  ) and not (
-    current_setting('gooby.marketplace_demo',true)='true'
-    or (select payments_enabled from public.marketplace_settings where id)
-  ) then
+  ) and current_setting('gooby.marketplace_demo',true) is distinct from 'true'
+    and current_setting('gooby.paytr_marketplace',true) is distinct from 'true' then
     raise exception 'Üçüncü taraf satıcı ödemeleri henüz etkin değil.';
   end if;
   return new;
