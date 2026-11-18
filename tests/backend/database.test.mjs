@@ -240,3 +240,55 @@ test('wholesale delivery uses the same 750 TL server threshold',async()=>{
  const one=await reserveBulk(U,crypto.randomUUID(),{...bulkData(1),expectedTotal:42400});assert.equal(one.order.delivery,4900);
  const two=await reserveBulk(U,crypto.randomUUID(),{...bulkData(2),expectedTotal:75000});assert.equal(two.order.delivery,0);
 });
+
+
+const sellerApply=async(u=U)=>run('gooby_seller_apply',[u,JSON.stringify({displayName:'Seller One',sellerType:'individual',phone:'+905000000000'})]);
+const sellerProduct={id:'seller-item',name:'Seller Honey',description:'',origin:'Aydın',category:'gida-icecek',images:['/assets/honey.jpg'],published:true,featured:false,revision:0,variants:[{id:'standard',label:'1 kg',price:20000,stock:5}]};
+const setupSeller=async()=>{const application=await sellerApply();await run('gooby_seller_review',[A,application.id,'approved']);await run('gooby_seller_product_save',[U,JSON.stringify(sellerProduct)]);return application;};
+test('seller applications require manager approval and seller product ownership is enforced',async()=>{
+ const application=await sellerApply();
+ assert.equal(application.status,'pending');
+ await assert.rejects(run('gooby_seller_review',[U,application.id,'approved']),/Satıcı onaylama yetkisi/);
+ await run('gooby_seller_review',[A,application.id,'approved']);
+ await run('gooby_seller_product_save',[U,JSON.stringify(sellerProduct)]);
+ await assert.rejects(run('gooby_seller_product_save',[V,JSON.stringify({...sellerProduct,id:'seller-item',revision:1})]),/Onaylı satıcı/);
+ const catalog=await run('gooby_snapshot',[null,false]);
+ const item=catalog.products.find(p=>p.id==='seller-item');
+ assert.equal(item.sellerId,application.id);
+ assert.equal(item.sellerName,'Seller One');
+});
+test('seller demo checkout adds 10 percent commission and never creates a provider payment session',async()=>{
+ const seller=await setupSeller();
+ const payload={sellerId:seller.id,cart:[{productId:'seller-item',variantId:'standard',quantity:1}],addressId:addr.id,note:'',expectedTotal:22000};
+ const result=await run('gooby_seller_demo_checkout',[V,crypto.randomUUID(),JSON.stringify(payload)]);
+ assert.equal(result.order.paymentStatus,'demo_paid');
+ assert.equal(result.order.paymentMethod,'internal_demo');
+ assert.equal(result.order.total,22000);
+ assert.equal(result.sellerAmount,20000);
+ assert.equal(result.commission,2000);
+ assert.equal((await sql('select count(*)::int n from private.payments where order_id=$1',[result.order.id])).rows[0].n,0);
+ assert.equal(await stockFor('seller-item'),4);
+ const dashboard=await run('gooby_seller_dashboard',[U]);
+ assert.equal(dashboard.stats.demoOrders,1);
+ assert.equal(dashboard.stats.sellerRevenue,20000);
+ assert.equal(dashboard.stats.commission,2000);
+});
+test('legacy Gooby checkout cannot reserve seller-owned stock or route it through PayTR',async()=>{
+ await setupSeller();
+ const before=await stockFor('seller-item');
+ const payload={cart:[{productId:'seller-item',variantId:'standard',quantity:1}],addressId:addr.id,coupon:'',note:'',leaveAtDoor:false,noBell:false,expectedTotal:24900};
+ await assert.rejects(reserve(V,crypto.randomUUID(),payload),/ayrı demo ödeme akışı/);
+ assert.equal(await stockFor('seller-item'),before);
+ assert.equal((await sql("select count(*)::int n from public.orders where seller_id is null")).rows[0].n,0);
+});
+test('seller cancellation restores reserved inventory exactly once',async()=>{
+ const seller=await setupSeller();
+ const payload={sellerId:seller.id,cart:[{productId:'seller-item',variantId:'standard',quantity:2}],addressId:addr.id,note:'',expectedTotal:44000};
+ const result=await run('gooby_seller_demo_checkout',[V,crypto.randomUUID(),JSON.stringify(payload)]);
+ await run('gooby_seller_order_status',[U,result.order.id,'İptal edildi']);
+ await run('gooby_seller_order_status',[U,result.order.id,'İptal edildi']);
+ assert.equal(await stockFor('seller-item'),5);
+ const order=(await sql('select payment_status from public.orders where id=$1',[result.order.id])).rows[0];
+ assert.equal(order.payment_status,'failed');
+});
+async function stockFor(productId){return Number((await sql('select stock from public.variants where product_id=$1',[productId])).rows[0].stock);}
