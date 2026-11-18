@@ -34,7 +34,19 @@ export const categories: Category[] = [
  {id:'bahce-tamir',name:'Bahçe & Hırdavat',short:'Bahçe',image:'/assets/produce.jpg',color:'#eaf2e7'},
  {id:'oto',name:'Otomobil & Motosiklet',short:'Otomotiv',image:'/assets/nuts.jpg',color:'#edf0f2'},
 ];
-const p = (id:string,name:string,category:string,image:string,price:number,unit:string,origin:string,oldPrice?:number,badge?:string):Product => ({id,name,category,origin,images:[`/assets/${image}.jpg`],description:`Sofranıza yakışan ${name.toLocaleLowerCase('tr-TR')}. Özenle seçilmiş lezzetleri Gooby ile keşfedin. Bu ön izlemedeki ürün, fiyat ve stok bilgileri örnektir; görseller temsilidir.`,variants:[{id:'standard',label:unit,price,oldPrice,stock:24}],published:true,featured:true,badge});
+const productTranslations:Record<string,{en:{name:string;description:string};ru:{name:string;description:string}}> = {
+ 'koy-peyniri':{en:{name:'Aydın Village Cheese',description:'Traditional village cheese from Aydın. Carefully selected for your table.'},ru:{name:'Деревенский сыр из Айдына',description:'Традиционный деревенский сыр из Айдына. Тщательно отобран для вашего стола.'}},
+ 'yesil-zeytin':{en:{name:'Cracked Green Olives',description:'Ege-style cracked green olives, selected for their fresh and savoury flavour.'},ru:{name:'Зелёные оливки с трещинками',description:'Зелёные оливки в эгейском стиле с ярким, насыщенным вкусом.'}},
+ 'cicek-bali':{en:{name:'Strained Flower Honey',description:'Smooth flower honey with a delicate natural aroma.'},ru:{name:'Цветочный мёд',description:'Нежный цветочный мёд с мягким натуральным ароматом.'}},
+ 'suzme-yogurt':{en:{name:'Village Strained Yogurt',description:'Thick, creamy strained yogurt in the traditional village style.'},ru:{name:'Деревенский густой йогурт',description:'Густой и нежный процеженный йогурт по-деревенски.'}},
+ 'badem':{en:{name:'Raw Almonds',description:'Plain raw almonds, a simple and naturally delicious snack.'},ru:{name:'Сырой миндаль',description:'Натуральный сырой миндаль — простой и вкусный перекус.'}},
+ 'ekmek':{en:{name:'Sesame Sandwich Bread',description:'Freshly baked sandwich rolls topped with sesame seeds.'},ru:{name:'Булочки для сэндвичей с кунжутом',description:'Свежая выпечка для сэндвичей, посыпанная кунжутом.'}},
+ 'domates':{en:{name:'Pink Village Tomatoes',description:'Juicy pink village tomatoes with a rich, fresh flavour.'},ru:{name:'Розовые деревенские помидоры',description:'Сочные розовые помидоры с насыщенным свежим вкусом.'}},
+ 'zeytinyagi':{en:{name:'Extra Virgin Olive Oil',description:'Extra virgin olive oil with the characteristic flavour of the Aegean.'},ru:{name:'Оливковое масло первого холодного отжима',description:'Оливковое масло extra virgin с характерным вкусом Эгейского побережья.'}},
+ 'koy-bali':{en:{name:'Regional Village Honey',description:'Regional village honey selected for its distinctive natural character.'},ru:{name:'Местный деревенский мёд',description:'Местный деревенский мёд с выразительным натуральным вкусом.'}},
+ 'kahvaltilik-peynir':{en:{name:'Breakfast White Cheese',description:'A versatile white cheese for breakfast and everyday meals.'},ru:{name:'Белый сыр для завтрака',description:'Универсальный белый сыр для завтрака и повседневных блюд.'}}
+};
+const p = (id:string,name:string,category:string,image:string,price:number,unit:string,origin:string,oldPrice?:number,badge?:string):Product => ({id,name,category,origin,images:[`/assets/${image}.jpg`],description:`Sofranıza yakışan ${name.toLocaleLowerCase('tr-TR')}. Özenle seçilmiş lezzetleri Gooby ile keşfedin. Bu ön izlemedeki ürün, fiyat ve stok bilgileri örnektir; görseller temsilidir.`,translations:productTranslations[id],variants:[{id:'standard',label:unit,price,oldPrice,stock:24}],published:true,featured:true,badge});
 export const initialProducts: Product[] = [
  p('koy-peyniri','Aydın Köy Peyniri','peynir','cheese',20000,'500 g','Aydın',30000,'Çok sevilen'),
  p('yesil-zeytin','Kırma Yeşil Zeytin','zeytin','olives',14500,'500 g','Ege'),
