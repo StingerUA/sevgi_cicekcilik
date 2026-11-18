@@ -240,3 +240,57 @@ test('wholesale delivery uses the same 750 TL server threshold',async()=>{
  const one=await reserveBulk(U,crypto.randomUUID(),{...bulkData(1),expectedTotal:42400});assert.equal(one.order.delivery,4900);
  const two=await reserveBulk(U,crypto.randomUUID(),{...bulkData(2),expectedTotal:75000});assert.equal(two.order.delivery,0);
 });
+
+test('marketplace demo checkout adds exactly 10 percent and records seller earnings without a real transfer',async()=>{
+ await command(A,'marketplace.seller.create',{userId:U,storeName:'Seller Store',sellerType:'individual',contactPhone:'05310000000'});
+ await command(A,'marketplace.seller.status',{userId:U,status:'approved'});
+ await command(U,'customer.save',{addresses:[{...addr,district:'Remote district'}]});
+ const saved=await run('gooby_seller_product_save',[U,JSON.stringify({
+  id:'seller-honey',name:'Seller honey',description:'Local honey',origin:'Aydın',category:'gida',
+  images:['/assets/cheese.jpg'],translations:{tr:{name:'Satıcı balı',description:'Yerel bal'},en:{name:'Seller honey',description:'Local honey'},ru:{name:'Мёд продавца',description:'Местный мёд'}},
+  variants:[{id:'standard',label:'500 g',sellerBasePrice:10000,stock:10}],revision:0
+ })]);
+ assert.equal(saved.variants[0].sellerBasePrice,10000);
+ assert.equal(saved.variants[0].price,11000);
+ assert.equal(saved.published,false);
+ await sql("update public.products set published=true where id='seller-honey'");
+ const catalog=await run('gooby_snapshot',[null,false]);
+ const visible=catalog.products.find(p=>p.id==='seller-honey');
+ assert.equal(visible.sellerId!==null,true);
+ assert.equal(visible.variants[0].price,11000);
+ const payload={cart:[{productId:'seller-honey',variantId:'standard',quantity:1}],addressId:addr.id,coupon:'',note:'',leaveAtDoor:false,noBell:false,expectedTotal:11000};
+ const result=await run('gooby_marketplace_demo_checkout',[U,crypto.randomUUID(),JSON.stringify(payload)]);
+ assert.equal(result.demo,true);
+ assert.equal(result.realFunds,false);
+ assert.equal(result.order.test,true);
+ assert.equal(result.order.paymentStatus,'paid');
+ assert.equal(result.order.paymentMethod,'marketplace_demo');
+ assert.equal(result.order.delivery,0);
+ assert.equal(result.order.total,11000);
+ const dashboard=await run('gooby_seller_dashboard',[U]);
+ assert.equal(dashboard.stats.grossSales,11000);
+ assert.equal(dashboard.stats.commission,1000);
+ assert.equal(dashboard.stats.sellerEarnings,10000);
+ const sellerOrder=dashboard.orders[0];
+ assert.equal(sellerOrder.demoPayment,true);
+ assert.equal(sellerOrder.transferStatus,'not_ready');
+ const financial=(await sql("select gross_total,commission_total,seller_earnings,transfer_status from public.marketplace_seller_orders")).rows[0];
+ assert.deepEqual(financial,{gross_total:11000,commission_total:1000,seller_earnings:10000,transfer_status:'not_ready'});
+});
+
+test('demo seller checkout rejects mixed Gooby baskets and regular PayTR checkout cannot accept seller items',async()=>{
+ await command(A,'marketplace.seller.create',{userId:U,storeName:'Seller Store',sellerType:'individual',contactPhone:'05310000000'});
+ await command(A,'marketplace.seller.status',{userId:U,status:'approved'});
+ await command(U,'customer.save',{addresses:[addr]});
+ await run('gooby_seller_product_save',[U,JSON.stringify({
+  id:'seller-item',name:'Seller item',description:'',origin:'Türkiye',category:'gida',
+  images:['/assets/cheese.jpg'],variants:[{id:'standard',label:'1 unit',sellerBasePrice:30000,stock:10}],revision:0
+ })]);
+ await sql("update public.products set published=true where id='seller-item'");
+ const mixed={cart:[{productId:'seller-item',variantId:'standard',quantity:1},{productId:'cheese',variantId:'standard',quantity:1}],addressId:addr.id,coupon:'',note:'',leaveAtDoor:false,noBell:false,expectedTotal:0};
+ await assert.rejects(run('gooby_marketplace_demo_checkout',[U,crypto.randomUUID(),JSON.stringify(mixed)]),/yalnızca onaylı üçüncü taraf satıcı ürünleri/);
+ const regular={cart:[{productId:'seller-item',variantId:'standard',quantity:1}],addressId:addr.id,coupon:'',note:'',leaveAtDoor:false,noBell:false,expectedTotal:37900};
+ await assert.rejects(reserve(U,crypto.randomUUID(),regular),/üçüncü taraf satıcı siparişleri için demo/PayTR/);
+ assert.equal((await sql('select count(*)::int n from public.orders')).rows[0].n,0);
+ assert.equal(await stock(),10);
+});
