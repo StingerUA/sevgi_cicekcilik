@@ -26,3 +26,25 @@ test('unconfigured production backend fails closed',async()=>{const response=awa
 test('webhook with missing signature cannot change state',async()=>{globalThis.fetch=()=>{throw new Error('must not reach network');};const response=await worker.fetch(new Request(env.APP_ORIGIN+'/api/payments/webhook',{method:'POST',body:JSON.stringify({token:'t'})}),env,{});assert.equal(response.status,401);});
 test('stopping live sales still reconciles payments already in progress',async()=>{let state;globalThis.fetch=async(url,options)=>{if(String(url).includes('iyzipay.com')){assert.equal(new URL(url).origin,'https://api.iyzipay.com');return Response.json(await signedResult());}state=JSON.parse(options.body).p_data.state;return Response.json({});};await reconcile({...env,PAYMENT_MODE:'live',SALES_ENABLED:'false'},{...record,order:{...order,test:false}});assert.equal(state,'paid');});
 test('stopping live sales prevents a new payment initialization',async()=>{globalThis.fetch=()=>{throw new Error('must not reach network');};await assert.rejects(initialize({...env,PAYMENT_MODE:'live',SALES_ENABLED:'false'},{...order,test:false},{id:'buyer',email:'test@example.com'},'12345678901','127.0.0.1'),/Canlı satış/);});
+
+
+test('seller demo checkout is isolated from PayTR and all external payment providers',async()=>{
+ const calls=[];
+ globalThis.fetch=async(url,options)=>{
+  const target=String(url);calls.push({target,body:options?.body});
+  if(target.endsWith('/auth/v1/user'))return Response.json({id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',email:'buyer@example.com',email_confirmed_at:'2026-10-21T00:00:00Z'});
+  if(target.endsWith('/rest/v1/rpc/gooby_seller_demo_checkout'))return Response.json({created:true,demo:true,sellerAmount:20000,commission:2000,order:{id:order.id,paymentStatus:'demo_paid'}});
+  throw new Error('Unexpected external call: '+target);
+ };
+ const payload={key:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',sellerId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',cart:[{productId:'seller-item',variantId:'standard',quantity:1}],addressId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',note:'',expectedTotal:22000};
+ const response=await worker.fetch(new Request(env.APP_ORIGIN+'/api/seller/demo-checkout',{method:'POST',headers:{Origin:env.APP_ORIGIN,Authorization:'Bearer valid','Content-Type':'application/json'},body:JSON.stringify(payload)}),env,{waitUntil(){}});
+ assert.equal(response.status,200);
+ const result=await response.json();
+ assert.equal(result.paymentStatus,'demo_paid');
+ assert.equal(result.demo,true);
+ assert.equal(result.commission,2000);
+ assert.equal(calls.filter(x=>x.target.includes('/rpc/')).length,1);
+ assert.equal(calls.some(x=>/paytr|iyzipay\.com/.test(x.target)),false);
+ const rpcCall=calls.find(x=>x.target.endsWith('/gooby_seller_demo_checkout'));
+ assert.equal(JSON.parse(rpcCall.body).p_data.expectedTotal,22000);
+});
