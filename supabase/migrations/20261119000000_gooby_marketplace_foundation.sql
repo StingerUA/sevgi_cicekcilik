@@ -399,6 +399,87 @@ begin
  );
 end $;
 
+create or replace function private.reserve(u uuid,k uuid,d jsonb,is_test boolean) returns jsonb
+language plpgsql security definer set search_path='' as $
+declare
+  o public.orders; item jsonb; v record; s jsonb; address jsonb; coupon jsonb;
+  items jsonb:='[]'; subtotal integer:=0; discount integer:=0; delivery integer;
+  total integer; customer jsonb; old_payment private.payments;
+  demo_marketplace boolean:=current_setting('gooby.marketplace_demo',true)='true';
+begin
+  if u is null then raise exception 'Giriş yapın.'; end if;
+  insert into public.customers(user_id) values(u) on conflict do nothing;
+  select data into customer from public.customers where user_id=u for update;
+  select * into o from public.orders where user_id=u and idempotency_key=k;
+  if found then
+    if o.request<>d or o.test<>is_test then raise exception 'Bu istek anahtarı farklı bir sepet için kullanıldı.'; end if;
+    select * into old_payment from private.payments where order_id=o.id;
+    return jsonb_build_object('created',false,'order',private.order_view(o),'checkoutUrl',old_payment.checkout_url,'initState',old_payment.init_state);
+  end if;
+  perform private.throttle(u,'checkout',5);
+  if (select count(*) from public.orders where user_id=u and payment_status in ('pending','review') and not stock_released)>=3 then
+    raise exception 'Bekleyen ödemelerinizi tamamlayın veya sona ermesini bekleyin.';
+  end if;
+  if jsonb_typeof(d->'cart')<>'array' or jsonb_array_length(d->'cart') not between 1 and 50 then raise exception 'Geçersiz sepet.'; end if;
+  if (select count(distinct (value->>'productId',value->>'variantId')) from jsonb_array_elements(d->'cart'))<>jsonb_array_length(d->'cart') then
+    raise exception 'Tekrarlanan sepet satırı.';
+  end if;
+  select data into s from public.shop_settings where id for share;
+  select value into address from jsonb_array_elements(customer->'addresses') where value->>'id'=d->>'addressId';
+  if address is null or (not demo_marketplace and not ((s->'districts') ? (address->>'district'))) then
+    raise exception 'Teslimat adresini kontrol edin.';
+  end if;
+  perform 1 from public.products where id in(select value->>'productId' from jsonb_array_elements(d->'cart')) order by id for update;
+  for item in select value from jsonb_array_elements(d->'cart') order by value->>'productId',value->>'variantId' loop
+    if (item->>'quantity')::integer not between 1 and 100 or (item->>'quantity')::numeric<>(item->>'quantity')::integer then
+      raise exception 'Geçersiz adet.';
+    end if;
+    select vv.*,p.data,p.published into v
+    from public.variants vv join public.products p on p.id=vv.product_id
+    where vv.product_id=item->>'productId' and vv.id=item->>'variantId' and vv.active
+    for update of vv;
+    if not found or not v.published or v.stock<(item->>'quantity')::integer then
+      raise exception 'Stok değişti. Sepetinizi yenileyin.';
+    end if;
+    subtotal:=subtotal+v.price*(item->>'quantity')::integer;
+    items:=items||jsonb_build_array(jsonb_build_object(
+      'productId',v.product_id,'variantId',v.id,'name',v.data->>'name',
+      'unit',v.label,'price',v.price,'quantity',(item->>'quantity')::integer,
+      'image',v.data->'images'->>0
+    ));
+    update public.variants set stock=stock-(item->>'quantity')::integer where product_id=v.product_id and id=v.id;
+    update public.products set revision=revision+1 where id=v.product_id;
+  end loop;
+  if not demo_marketplace and subtotal<(s->>'minimum')::integer then
+    raise exception 'Minimum sepet tutarına ulaşılmadı.';
+  end if;
+  if coalesce(d->>'coupon','')<>'' then
+    if demo_marketplace then raise exception 'Demo satıcı siparişlerinde Gooby kuponları kullanılamaz.'; end if;
+    select data into coupon from public.campaigns where code=upper(d->>'coupon') and (data->>'active')::boolean;
+    if coupon is null or subtotal<(coupon->>'min')::integer then raise exception 'İndirim kodu bu sepette geçerli değil.'; end if;
+    if coalesce((coupon->>'firstOrderOnly')::boolean,false) and exists(
+      select 1 from public.orders where user_id=u and payment_status in ('pending','review','paid','refund_pending','refunded')
+    ) then raise exception 'Kod yalnızca ilk sipariş için geçerlidir.'; end if;
+    discount:=least(subtotal,(coupon->>'amount')::integer);
+  end if;
+  delivery:=case
+    when demo_marketplace then 0
+    when subtotal-discount>=(s->>'freeOver')::integer then 0
+    else (s->>'fee')::integer
+  end;
+  total:=subtotal-discount+delivery;
+  if not demo_marketplace and total<>(d->>'expectedTotal')::integer then
+    raise exception 'Fiyat değişti. Sepetinizi yenileyip tekrar onaylayın.';
+  end if;
+  insert into public.orders(user_id,idempotency_key,request,total,test,snapshot)
+  values(u,k,d,total,is_test,jsonb_build_object(
+    'items',items,'subtotal',subtotal,'discount',discount,'delivery',delivery,'total',total,
+    'address',address,'note',d->>'note','leaveAtDoor',d->'leaveAtDoor','noBell',d->'noBell'
+  )) returning * into o;
+  insert into private.payments(order_id) values(o.id);
+  return jsonb_build_object('created',true,'order',private.order_view(o));
+end $;
+
 create function private.marketplace_demo_checkout(u uuid,k uuid,d jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $
 declare
