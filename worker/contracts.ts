@@ -5,10 +5,32 @@ const text=(max:number)=>z.string().trim().max(max);
 const money=z.number().int().min(0).max(100000000);
 const image=z.string().max(500).refine(v=>/^\/assets\/[a-zA-Z0-9_./-]+$/.test(v)||/^\/media\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/.test(v),'Geçersiz görsel');
 const address=z.object({id:z.string().uuid(),label:text(30),name:text(100).min(2).refine(v=>v.trim().split(/\s+/).length>=2,'Ad ve soyad girin'),phone:text(30).regex(/^\+?[\d ()-]{10,25}$/),district:text(80).min(2),line:text(500).min(8),details:text(500),lat:z.number().min(-90).max(90).optional(),lng:z.number().min(-180).max(180).optional()}).strict();
-const preferences=z.object({email:z.boolean(),push:z.boolean(),sms:z.boolean(),theme:z.enum(['light','dark'])}).strict();
+const preferences=z.object({email:z.boolean(),push:z.boolean(),sms:z.boolean(),theme:z.enum(['light','dark']),language:z.enum(['tr','en','ru']).default('tr')}).strict();
 const wholesaleRule=z.object({enabled:z.boolean(),minimum:z.number().int().min(1).max(1000000),step:z.number().int().min(1).max(1000000),tiers:z.array(z.object({minQuantity:z.number().int().min(1).max(1000000),price:money.refine(x=>x>0)}).strict()).max(20)}).strict().refine(v=>!wholesaleRuleError(v),'Toptan fiyat kademelerini kontrol edin');
 const variant=z.object({id,label:text(80).min(1),price:money.refine(x=>x>0),oldPrice:money.optional(),stock:z.number().int().min(0).max(1000000),wholesale:wholesaleRule.optional()}).strict().refine(v=>!v.oldPrice||v.oldPrice>v.price,'Eski fiyat daha yüksek olmalı');
-export const product=z.object({id,name:text(100).min(2),description:text(5000),origin:text(100),category:z.enum(['peynir','zeytin','bal','dogal','sarkuteri','kuruyemis','firin','yoresel']),images:z.array(image).min(1).max(6),variants:z.array(variant).min(1).max(20),published:z.boolean(),retailEnabled:z.boolean().optional(),featured:z.boolean(),badge:text(60).optional(),revision:z.number().int().min(0).optional()}).strict().refine(p=>new Set(p.variants.map(v=>v.id)).size===p.variants.length,'Tekrarlanan seçenek');
+export const product=z.object({id,name:text(100).min(2),description:text(5000),origin:text(100),category:z.enum(['gida','peynir','zeytin','bal','dogal','sarkuteri','kuruyemis','firin','yoresel','ev-yasam','mutfak','elektronik','beyaz-esya','kozmetik','giyim','bebek-cocuk','spor','evcil-hayvan','kitap-kirtasiye','bahce-tamir','oto']),images:z.array(image).min(1).max(6),variants:z.array(variant).min(1).max(20),published:z.boolean(),retailEnabled:z.boolean().optional(),featured:z.boolean(),badge:text(60).optional(),revision:z.number().int().min(0).optional()}).strict().refine(p=>new Set(p.variants.map(v=>v.id)).size===p.variants.length,'Tekrarlanan seçenek');
+const sellerVariant=z.object({id,label:text(80).min(1),sellerBasePrice:money.refine(x=>x>0),oldPrice:money.optional(),stock:z.number().int().min(0).max(1000000)}).strict().refine(v=>!v.oldPrice||v.oldPrice>v.sellerBasePrice,'Eski fiyat satıcı fiyatından yüksek olmalı');
+export const sellerProduct=z.object({
+ id,name:text(100).min(2),description:text(5000),origin:text(100),category:z.enum(['gida','peynir','zeytin','bal','dogal','sarkuteri','kuruyemis','firin','yoresel','ev-yasam','mutfak','elektronik','beyaz-esya','kozmetik','giyim','bebek-cocuk','spor','evcil-hayvan','kitap-kirtasiye','bahce-tamir','oto']),
+ images:z.array(image).min(1).max(6),variants:z.array(sellerVariant).min(1).max(20),
+ translations:z.object({
+  tr:z.object({name:text(100).min(2),description:text(5000)}).strict().optional(),
+  en:z.object({name:text(100).min(2),description:text(5000)}).strict().optional(),
+  ru:z.object({name:text(100).min(2),description:text(5000)}).strict().optional()
+ }).strict().optional(),revision:z.number().int().min(0).optional()
+}).strict().refine(p=>new Set(p.variants.map(v=>v.id)).size===p.variants.length,'Tekrarlanan seçenek');
+export const sellerOrderUpdate=z.object({
+ status:z.enum(['preparing','shipped','delivered']),
+ trackingCode:text(120).optional(),shippingCarrier:text(120).optional()
+}).strict().refine(v=>v.status!=='shipped'||!!v.trackingCode?.trim(),'Kargo takip numarası zorunludur.');
+export const sellerAdminAction=z.object({
+ action:z.enum(['create','status','paytr-enable']),
+ data:z.object({
+  userId:z.string().uuid(),storeName:text(120).optional(),sellerType:z.enum(['individual','company']).optional(),
+  contactPhone:text(30).optional(),status:z.enum(['pending','approved','rejected','suspended']).optional(),
+  paytrSubmerchantId:text(120).optional()
+ }).strict()
+}).strict();
 const campaign=z.object({id,name:text(150).min(2),description:text(1000),code:z.string().min(2).max(40).regex(/^[A-Z0-9_-]+$/),amount:money.refine(x=>x>0),min:money,active:z.boolean(),firstOrderOnly:z.boolean().optional()}).strict().refine(c=>c.min>=c.amount,'Minimum sepet indirimi karşılamalı');
 export const businessProfile=z.object({companyName:text(150).min(2),businessType:z.enum(['restaurant','cafe','hotel','catering','other']),taxNumber:z.string().regex(/^\d{10,11}$/),taxOffice:text(100).min(2),contactName:text(100).min(2),phone:text(30).regex(/^\+?[\d ()-]{10,25}$/),invoiceAddress:text(500).min(8)}).strict();
 export const commands={
