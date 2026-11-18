@@ -330,7 +330,7 @@ const phrases:Record<string,Record<Exclude<Locale,'tr'>,string>>={
 'Onay':{en:'Confirm',ru:'Подтвердить'},
 'İşlem başarılı.':{en:'Operation successful.',ru:'Операция выполнена.'},
 'Bir hata oluştu.':{en:'An error occurred.',ru:'Произошла ошибка.'},
-'Bir şeyler ters gitti.':{en:'Something went wrong.',ru:'Что-то пошло не так.'}
+'Bir şeyler ters gitti.':{en:'Something went wrong.',ru:'Что-то пошло не так.'},
  'Keşfet':{en:"Explore",ru:"Обзор"},
  'Diğer':{en:"More",ru:"Ещё"},
  'İsim ve iletişim bilgileri':{en:"Name and contact details",ru:"Имя и контактные данные"},
