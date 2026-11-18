@@ -553,6 +553,9 @@ begin
   perform set_config('gooby.marketplace_demo','true',true);
   reserved := private.reserve(u,k,d-'expectedTotal',true);
   oid := (reserved->'order'->>'id')::uuid;
+  if (reserved->'order'->>'total')::integer <> (d->>'expectedTotal')::integer then
+    raise exception 'Fiyat değişti. Sepetinizi yenileyip tekrar onaylayın.';
+  end if;
   -- Seller-only delivery was excluded by private.reserve above; preserve its server-calculated total.
   update public.orders set snapshot=snapshot||jsonb_build_object('paymentMethod','marketplace_demo','demoPayment',true) where id=oid;
   token := 'marketplace-demo:'||replace(oid::text,'-','');
