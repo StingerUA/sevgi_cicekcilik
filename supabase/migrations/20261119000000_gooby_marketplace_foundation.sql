@@ -89,9 +89,10 @@ grant all on public.marketplace_sellers, public.marketplace_seller_orders to ser
 -- Public catalog exposes approved seller listings in demo mode. In real mode,
 -- PayTR Marketplace onboarding and the seller payout account must be enabled.
 alter policy public_products on public.products
-  using (published and (
-    seller_id is null or public.gooby_marketplace_seller_enabled(seller_id)
-  ));
+  using (published
+    and coalesce((data->>'retailEnabled')::boolean,true)
+    and (seller_id is null or public.gooby_marketplace_seller_enabled(seller_id))
+  );
 
 create function private.marketplace_product_publish_guard() returns trigger
 language plpgsql security definer set search_path='' as $$
