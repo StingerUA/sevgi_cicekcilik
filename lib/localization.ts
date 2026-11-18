@@ -644,6 +644,11 @@ const phrases:Record<string,Record<Exclude<Locale,'tr'>,string>>={
  'İşlem reddedildi':{en:"Action rejected",ru:"Действие отклонено"},
  'Giriş yaparak devam edin.':{en:"Sign in to continue.",ru:"Войдите, чтобы продолжить."},
  'Oturum açmanız gerekiyor.':{en:"You need to sign in.",ru:"Необходимо войти в аккаунт."},
+ 'İngilizce ve Rusça ürün bilgileri':{en:"English and Russian product details",ru:"Данные товара на английском и русском"},
+ 'Ürün adı (İngilizce)':{en:"Product name (English)",ru:"Название товара (английский)"},
+ 'Açıklama (İngilizce)':{en:"Description (English)",ru:"Описание (английский)"},
+ 'Ürün adı (Rusça)':{en:"Product name (Russian)",ru:"Название товара (русский)"},
+ 'Açıklama (Rusça)':{en:"Description (Russian)",ru:"Описание (русский)"},
 };
 
 export function translateText(locale:Locale,value:string):string{
