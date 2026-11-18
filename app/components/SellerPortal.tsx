@@ -43,7 +43,7 @@ export default function SellerPortal(){
  async function saveProduct(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{
   let photo=imageUrl;if(image){if(!live)throw Error('Mağaza oturumu bulunamadı.');photo=await live.upload(image);}
   if(!photo)throw Error('Ürün fotoğrafı ekleyin.');
-  const product:Product={id:editing||crypto.randomUUID().replaceAll('-',''),name:name.trim(),description:description.trim(),category,origin:origin.trim()||'Türkiye',images:[photo],variants:[{id:'standard',label:unit.trim(),price:Math.round(Number(price)*100),stock:Math.max(0,Math.floor(Number(stock)))}],published:true,featured:false,sellerId:dashboard.seller?.id,sellerName:dashboard.seller?.displayName};
+  const product:Product={id:editing||crypto.randomUUID().replaceAll('-',''),revision:editing?dashboard.products.find(p=>p.id===editing)?.revision:0,name:name.trim(),description:description.trim(),category,origin:origin.trim()||'Türkiye',images:[photo],variants:[{id:'standard',label:unit.trim(),price:Math.round(Number(price)*100),stock:Math.max(0,Math.floor(Number(stock)))}],published:true,featured:false};
   await api('/api/seller/products',{action:'save',data:product});await refresh();resetForm();toast('Ürün kaydedildi.'); 
  }catch(e){setError(e instanceof Error?e.message:'Ürün kaydedilemedi.');}finally{setBusy(false);}}
  async function updateStatus(id:string,status:string){setBusy(true);try{await api('/api/seller/orders/status',{id,status});await refresh();toast('Sipariş durumu güncellendi.');}catch(e){setError(e instanceof Error?e.message:'Sipariş güncellenemedi.');}finally{setBusy(false);}}
