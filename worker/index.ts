@@ -130,6 +130,15 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
   ctx.waitUntil(cache().delete(new Request(url.origin+'/api/catalog')));
   return json({orderId:result.order.id,paymentStatus:result.order.paymentStatus});
  }
+ if(path==='/api/marketplace/demo-checkout'&&request.method==='POST'){
+  sameOrigin(request,env);const user=await authenticate(request,env);
+  const {key,consent,...data}=checkout.parse(await readJSON(request));
+  const result=await rpc<{order:{id:string;paymentStatus:string};demo:boolean;realFunds:boolean}>(
+   env,'gooby_marketplace_demo_checkout',{p_user:user.id,p_key:key,p_data:data}
+  );
+  ctx.waitUntil(cache().delete(new Request(url.origin+'/api/catalog')));
+  return json({orderId:result.order.id,paymentStatus:result.order.paymentStatus,demo:result.demo,realFunds:result.realFunds});
+ }
  if(path==='/api/checkout'&&request.method==='POST'){
   sameOrigin(request,env);const user=await authenticate(request,env);requirePayments(env);const input=checkout.parse(await readJSON(request));
   // Only the legacy iyzico adapter requires identity. Never store or log it.
