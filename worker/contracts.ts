@@ -26,11 +26,13 @@ export const sellerOrderUpdate=z.object({
 export const sellerAdminAction=z.object({
  action:z.enum(['create','status','paytr-enable']),
  data:z.object({
-  userId:z.string().uuid(),storeName:text(120).optional(),sellerType:z.enum(['individual','company']).optional(),
+  userId:z.string().uuid().optional(),email:z.string().email().max(254).optional(),
+  storeName:text(120).optional(),sellerType:z.enum(['individual','company']).optional(),
   contactPhone:text(30).optional(),status:z.enum(['pending','approved','rejected','suspended']).optional(),
   paytrSubmerchantId:text(120).optional()
- }).strict()
+ }).strict().refine(v=>!!v.userId||!!v.email,'Kullanıcı hesabı veya e-posta gerekli.')
 }).strict();
+export const sellerProductReview=z.object({published:z.boolean()}).strict();
 const campaign=z.object({id,name:text(150).min(2),description:text(1000),code:z.string().min(2).max(40).regex(/^[A-Z0-9_-]+$/),amount:money.refine(x=>x>0),min:money,active:z.boolean(),firstOrderOnly:z.boolean().optional()}).strict().refine(c=>c.min>=c.amount,'Minimum sepet indirimi karşılamalı');
 export const businessProfile=z.object({companyName:text(150).min(2),businessType:z.enum(['restaurant','cafe','hotel','catering','other']),taxNumber:z.string().regex(/^\d{10,11}$/),taxOffice:text(100).min(2),contactName:text(100).min(2),phone:text(30).regex(/^\+?[\d ()-]{10,25}$/),invoiceAddress:text(500).min(8)}).strict();
 export const commands={
