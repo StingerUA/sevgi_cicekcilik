@@ -385,7 +385,7 @@ begin
   update public.orders set status=overall_status where id=oid;
 
   return to_jsonb(line);
-end $;
+end $$;
 
 create or replace function private.snapshot(u uuid,admin_scope boolean default false) returns jsonb language plpgsql security definer set search_path='' as $$
 declare result jsonb; products jsonb;
