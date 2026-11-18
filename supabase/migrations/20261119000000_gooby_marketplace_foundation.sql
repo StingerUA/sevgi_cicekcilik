@@ -306,6 +306,35 @@ begin
   return to_jsonb(seller)-'paytr_submerchant_id';
 end $$;
 
+create function private.marketplace_seller_admin_list(u uuid) returns jsonb
+language plpgsql security definer set search_path='' as $
+declare actor_role text:=private.role_for(u); result jsonb;
+begin
+  if actor_role is null or actor_role not in ('owner','manager') then
+    raise exception 'Satıcı listesini görüntülemek için yönetici yetkisi gerekiyor.';
+  end if;
+  select coalesce(jsonb_agg(
+    to_jsonb(s)-'paytr_submerchant_id'
+    || jsonb_build_object(
+      'productCount',(select count(*) from public.products p where p.seller_id=s.id),
+      'publishedProductCount',(select count(*) from public.products p where p.seller_id=s.id and p.published),
+      'paidOrders',(select count(*) from public.marketplace_seller_orders so join public.orders o on o.id=so.order_id where so.seller_id=s.id and o.payment_status='paid'),
+      'grossSales',(select coalesce(sum(so.gross_total),0) from public.marketplace_seller_orders so join public.orders o on o.id=so.order_id where so.seller_id=s.id and o.payment_status='paid')
+    ) order by s.created_at desc
+  ),'[]'::jsonb) into result
+  from public.marketplace_sellers s;
+  return result;
+end $;
+
+create function public.gooby_seller_admin_list(p_user uuid) returns jsonb
+language sql security invoker set search_path='' as $
+  select private.marketplace_seller_admin_list(p_user)
+$;
+
+revoke execute on function private.marketplace_seller_admin_list(uuid),
+  public.gooby_seller_admin_list(uuid) from public,anon,authenticated;
+grant execute on function public.gooby_seller_admin_list(uuid) to service_role;
+
 create function private.marketplace_seller_order_update(u uuid,oid uuid,d jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare seller public.marketplace_sellers; line public.marketplace_seller_orders; o public.orders; next_status text:=d->>'status';
