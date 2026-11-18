@@ -333,13 +333,15 @@ begin
   select coalesce(jsonb_agg(
     to_jsonb(s)-'paytr_submerchant_id'
     || jsonb_build_object(
+      'email',au.email,
       'productCount',(select count(*) from public.products p where p.seller_id=s.id),
       'publishedProductCount',(select count(*) from public.products p where p.seller_id=s.id and p.published),
       'paidOrders',(select count(*) from public.marketplace_seller_orders so join public.orders o on o.id=so.order_id where so.seller_id=s.id and o.payment_status='paid'),
       'grossSales',(select coalesce(sum(so.gross_total),0) from public.marketplace_seller_orders so join public.orders o on o.id=so.order_id where so.seller_id=s.id and o.payment_status='paid')
     ) order by s.created_at desc
   ),'[]'::jsonb) into result
-  from public.marketplace_sellers s;
+  from public.marketplace_sellers s
+  join auth.users au on au.id=s.user_id;
   return result;
 end $$;
 
