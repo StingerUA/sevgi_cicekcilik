@@ -1,7 +1,7 @@
 export type Category = { id: string; name: string; short: string; image: string; color: string };
 import type {WholesaleRule,WholesaleState,BusinessProfile} from './wholesale';
 export type Variant = { id: string; label: string; price: number; oldPrice?: number; stock: number; wholesale?:WholesaleRule };
-export type Product = { revision?: number; id: string; name: string; description: string; category: string; origin: string; images: string[]; variants: Variant[]; published: boolean; featured: boolean; badge?: string; retailEnabled?:boolean };
+export type Product = { revision?: number; id: string; name: string; description: string; category: string; origin: string; images: string[]; variants: Variant[]; published: boolean; featured: boolean; badge?: string; retailEnabled?:boolean; sellerId?:string|null; sellerName?:string };
 export type CartItem = { productId: string; variantId: string; quantity: number };
 export type Address = { id: string; label: string; name: string; phone: string; district: string; line: string; details: string; lat?: number; lng?: number };
 export type OrderStatus = 'Alındı' | 'Hazırlanıyor' | 'Yola çıktı' | 'Teslim edildi' | 'İptal edildi';
@@ -19,6 +19,7 @@ export const categories: Category[] = [
  {id:'kuruyemis',name:'Kuruyemiş',short:'Kuruyemiş',image:'/assets/nuts.jpg',color:'#f5eee3'},
  {id:'firin',name:'Fırından',short:'Fırından',image:'/assets/bread.jpg',color:'#f9eddb'},
  {id:'yoresel',name:'Yöresel Lezzetler',short:'Yöresel',image:'/assets/honey.jpg',color:'#f1ecf2'},
+ {id:'gida-icecek',name:'Gıda ve İçecek',short:'Gıda & İçecek',image:'/assets/produce.jpg',color:'#eaf4e8'},
 ];
 const p = (id:string,name:string,category:string,image:string,price:number,unit:string,origin:string,oldPrice?:number,badge?:string):Product => ({id,name,category,origin,images:[`/assets/${image}.jpg`],description:`Sofranıza yakışan ${name.toLocaleLowerCase('tr-TR')}. Özenle seçilmiş lezzetleri Gooby ile keşfedin. Bu ön izlemedeki ürün, fiyat ve stok bilgileri örnektir; görseller temsilidir.`,variants:[{id:'standard',label:unit,price,oldPrice,stock:24}],published:true,featured:true,badge});
 export const initialProducts: Product[] = [
