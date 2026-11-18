@@ -70,7 +70,7 @@ create function private.seller_review(u uuid, sid uuid, next_status text) return
 language plpgsql security definer set search_path='' as $$
 declare r text:=private.role_for(u);
 begin
-  if u is null or r not in ('owner','manager') then raise exception 'Satıcı onaylama yetkisi gerekiyor.'; end if;
+  if u is null or coalesce(r,'') not in ('owner','manager') then raise exception 'Satıcı onaylama yetkisi gerekiyor.'; end if;
   if next_status not in ('approved','rejected','suspended') then raise exception 'Geçersiz satıcı durumu.'; end if;
   update public.sellers set status=next_status,reviewed_by=u,reviewed_at=now(),updated_at=now() where id=sid;
   if not found then raise exception 'Satıcı bulunamadı.'; end if;
@@ -246,7 +246,7 @@ create function private.seller_list(u uuid) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare r text:=private.role_for(u); result jsonb;
 begin
- if r not in ('owner','manager') then raise exception 'Satıcı yönetimi yetkisi gerekiyor.'; end if;
+ if coalesce(r,'') not in ('owner','manager') then raise exception 'Satıcı yönetimi yetkisi gerekiyor.'; end if;
  select coalesce(jsonb_agg(jsonb_build_object('id',id,'displayName',display_name,'sellerType',seller_type,'phone',phone,'status',status,'createdAt',created_at,'ownerUserId',owner_user_id) order by created_at desc),'[]')
  into result from public.sellers;
  return result;
