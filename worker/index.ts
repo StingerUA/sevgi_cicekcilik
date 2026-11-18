@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {commands,checkout,wholesaleCheckout,sellerProduct,sellerOrderUpdate,sellerAdminAction,type Env,type PaymentRecord} from './contracts';
+import {commands,checkout,wholesaleCheckout,sellerProduct,sellerOrderUpdate,sellerAdminAction,sellerProductReview,type Env,type PaymentRecord} from './contracts';
 import {rpc,authenticate,json,readJSON,readBytes,configured,requireConfig,HttpError,sameOrigin} from './db';
 import {reconcile,verifyWebhook} from './iyzico';
 import {initializePayment,reconcilePayment,requirePayments,paymentProvider,paymentsReady,validateIdentity,resumePaymentUrl} from './payment-provider';
@@ -54,6 +54,14 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
  if(path==='/api/admin/sellers'&&request.method==='GET'){
   const user=await authenticate(request,env);
   return json(await rpc(env,'gooby_seller_admin_list',{p_user:user.id}));
+ }
+ if(/^\/api\/admin\/seller-products\/[a-zA-Z0-9_-]+$/.test(path)&&request.method==='PATCH'){
+  sameOrigin(request,env);const user=await authenticate(request,env);
+  const productId=z.string().min(1).max(100).regex(/^[a-zA-Z0-9_-]+$/).parse(decodeURIComponent(path.split('/')[4]));
+  const body=sellerProductReview.parse(await readJSON(request,4096));
+  const product=await rpc(env,'gooby_seller_product_review',{p_user:user.id,p_product:productId,p_published:body.published});
+  ctx.waitUntil(cache().delete(new Request(url.origin+'/api/catalog')));
+  return json({product});
  }
  if(path==='/api/admin/sellers'&&request.method==='POST'){
   sameOrigin(request,env);const user=await authenticate(request,env);
