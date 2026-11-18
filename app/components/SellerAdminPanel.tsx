@@ -5,7 +5,7 @@ import {Product,money} from '../../lib/catalog';
 import {useStore} from '../../lib/store';
 
 type Seller={
- id:string;user_id:string;store_name:string;seller_type:'individual'|'company';
+ id:string;user_id:string;email:string;store_name:string;seller_type:'individual'|'company';
  contact_phone:string;status:'pending'|'approved'|'rejected'|'suspended';
  payout_enabled:boolean;productCount:number;publishedProductCount:number;paidOrders:number;grossSales:number;
 };
@@ -74,7 +74,7 @@ export default function SellerAdminPanel({products,onRefresh}:{products:Product[
   </section>
   <section className="admin-panel">
    <div className="panel-heading"><div><h2>Satıcı hesapları</h2><p>{sellers.length} satıcı</p></div><UserCheck/></div>
-   {loading?<p>Yükleniyor…</p>:sellers.length?<div className="table-scroll"><table><thead><tr><th>Mağaza</th><th>Hesap</th><th>Durum</th><th>Ürün</th><th>Demo satış</th><th>İşlemler</th></tr></thead><tbody>{sellers.map(s=><tr key={s.id}><td><b>{s.store_name}</b><small>{s.seller_type==='company'?'Şirket':'Bireysel'} · {s.contact_phone}</small></td><td><code>{s.user_id}</code></td><td><span className="status-badge">{({pending:'İnceleniyor',approved:'Onaylı',rejected:'Reddedildi',suspended:'Askıya alındı'} as Record<string,string>)[s.status]}</span></td><td>{s.publishedProductCount}/{s.productCount}</td><td>{s.paidOrders} sipariş · {money(s.grossSales)}</td><td><div className="button-group">{s.status!=='approved'&&<button className="primary" disabled={!!busy} onClick={()=>void setStatus(s,'approved')}><Check size={15}/> Onayla</button>}{s.status!=='rejected'&&<button className="outline" disabled={!!busy} onClick={()=>void setStatus(s,'rejected')}><UserX size={15}/> Reddet</button>}{s.status!=='suspended'&&<button className="outline" disabled={!!busy} onClick={()=>void setStatus(s,'suspended')}><Clock size={15}/> Askıya al</button>}</div></td></tr>)}</tbody></table></div>:<p>Henüz satıcı hesabı yok.</p>}
+   {loading?<p>Yükleniyor…</p>:sellers.length?<div className="table-scroll"><table><thead><tr><th>Mağaza</th><th>Hesap</th><th>Durum</th><th>Ürün</th><th>Demo satış</th><th>İşlemler</th></tr></thead><tbody>{sellers.map(s=><tr key={s.id}><td><b>{s.store_name}</b><small>{s.seller_type==='company'?'Şirket':'Bireysel'} · {s.contact_phone}</small></td><td><b>{s.email}</b><small><code>{s.user_id}</code></small></td><td><span className="status-badge">{({pending:'İnceleniyor',approved:'Onaylı',rejected:'Reddedildi',suspended:'Askıya alındı'} as Record<string,string>)[s.status]}</span></td><td>{s.publishedProductCount}/{s.productCount}</td><td>{s.paidOrders} sipariş · {money(s.grossSales)}</td><td><div className="button-group">{s.status!=='approved'&&<button className="primary" disabled={!!busy} onClick={()=>void setStatus(s,'approved')}><Check size={15}/> Onayla</button>}{s.status!=='rejected'&&<button className="outline" disabled={!!busy} onClick={()=>void setStatus(s,'rejected')}><UserX size={15}/> Reddet</button>}{s.status!=='suspended'&&<button className="outline" disabled={!!busy} onClick={()=>void setStatus(s,'suspended')}><Clock size={15}/> Askıya al</button>}</div></td></tr>)}</tbody></table></div>:<p>Henüz satıcı hesabı yok.</p>}
   </section>
   <section className="admin-panel">
    <div className="panel-heading"><div><h2>Satıcı ürünleri — yayın öncesi kontrol</h2><p>{products.filter(p=>!p.published).length} inceleme bekliyor</p></div><Package/></div>
