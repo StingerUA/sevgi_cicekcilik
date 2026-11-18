@@ -80,6 +80,7 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
   const snapshot=await rpc<{orders:PaymentRecord['order'][]}>(env,'gooby_snapshot',{p_user:user.id,p_admin:false});
   const order=snapshot.orders.find(o=>o.id===orderId);if(!order)throw new HttpError(404,'Sipariş bulunamadı.');
   const record=await rpc<PaymentRecord|null>(env,'gooby_order_payment',{p_order:orderId});if(!record)throw new HttpError(404,'Ödeme bulunamadı.');
+  if(record.order.paymentMethod==='marketplace_demo'||record.payment.details?.provider==='marketplace_demo')return json({paymentStatus:record.order.paymentStatus,provider:'marketplace_demo',url:null,demo:true,realFunds:false});
   try{await reconcilePayment(env,record);}catch{/* Preserve stored state and allow a safe retry. */}
   const refreshed=await rpc<PaymentRecord>(env,'gooby_order_payment',{p_order:orderId});return json({paymentStatus:refreshed.order.paymentStatus,provider:isPaytr(refreshed)?'paytr':'iyzico',url:refreshed.order.paymentStatus==='pending'&&Date.parse(refreshed.order.expiresAt)>Date.now()?refreshed.payment.checkout_url:null});
  }
