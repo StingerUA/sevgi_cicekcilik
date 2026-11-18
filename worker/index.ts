@@ -66,7 +66,9 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
  if(path==='/api/admin/sellers'&&request.method==='POST'){
   sameOrigin(request,env);const user=await authenticate(request,env);
   const body=sellerAdminAction.parse(await readJSON(request,8192));
-  return json(await rpc(env,'gooby_seller_admin',{p_user:user.id,p_action:body.action,p_data:body.data}));
+  const result=await rpc(env,'gooby_seller_admin',{p_user:user.id,p_action:body.action,p_data:body.data});
+  ctx.waitUntil(cache().delete(new Request(url.origin+'/api/catalog')));
+  return json(result);
  }
  if(path==='/api/me'&&request.method==='GET'){const user=await authenticate(request,env);const state=await rpc<Record<string,unknown>>(env,'gooby_snapshot',{p_user:user.id,p_admin:url.searchParams.get('scope')==='admin'});const marketingSubscribed=await rpc<boolean>(env,'gooby_marketing_status',{p_user:user.id});return json({...state,user,marketingSubscribed});}
  if(path==='/api/orders'&&request.method==='GET'){
