@@ -242,8 +242,8 @@ test('wholesale delivery uses the same 750 TL server threshold',async()=>{
 });
 
 test('marketplace demo checkout adds exactly 10 percent and records seller earnings without a real transfer',async()=>{
- await command(A,'marketplace.seller.create',{userId:U,storeName:'Seller Store',sellerType:'individual',contactPhone:'05310000000'});
- await command(A,'marketplace.seller.status',{userId:U,status:'approved'});
+ await run('gooby_seller_admin',[A,'create',JSON.stringify({userId:U,storeName:'Seller Store',sellerType:'individual',contactPhone:'05310000000'})]);
+ await run('gooby_seller_admin',[A,'status',JSON.stringify({userId:U,status:'approved'})]);
  await command(U,'customer.save',{addresses:[{...addr,district:'Remote district'}]});
  const saved=await run('gooby_seller_product_save',[U,JSON.stringify({
   id:'seller-honey',name:'Seller honey',description:'Local honey',origin:'Aydın',category:'gida',
@@ -279,8 +279,8 @@ test('marketplace demo checkout adds exactly 10 percent and records seller earni
 });
 
 test('demo seller checkout rejects mixed Gooby baskets and regular PayTR checkout cannot accept seller items',async()=>{
- await command(A,'marketplace.seller.create',{userId:U,storeName:'Seller Store',sellerType:'individual',contactPhone:'05310000000'});
- await command(A,'marketplace.seller.status',{userId:U,status:'approved'});
+ await run('gooby_seller_admin',[A,'create',JSON.stringify({userId:U,storeName:'Seller Store',sellerType:'individual',contactPhone:'05310000000'})]);
+ await run('gooby_seller_admin',[A,'status',JSON.stringify({userId:U,status:'approved'})]);
  await command(U,'customer.save',{addresses:[addr]});
  await run('gooby_seller_product_save',[U,JSON.stringify({
   id:'seller-item',name:'Seller item',description:'',origin:'Türkiye',category:'gida',
