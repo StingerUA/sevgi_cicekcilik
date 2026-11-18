@@ -374,38 +374,48 @@ begin
 end $$;
 
 create or replace function private.snapshot(u uuid,admin_scope boolean default false) returns jsonb language plpgsql security definer set search_path='' as $$
-declare r text:=private.role_for(u); c jsonb; p jsonb; os jsonb; ts jsonb;
+declare result jsonb; products jsonb;
 begin
- if admin_scope and r is null then raise exception 'Yönetim yetkisi gerekiyor.'; end if;
- select data into c from public.customers where user_id=u;
- select coalesce(jsonb_agg(x),'[]') into p from (
-  select p.data||jsonb_build_object(
-   'id',p.id,'published',p.published,'revision',p.revision,'sellerId',p.seller_id,
-   'variants',(select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
-    'id',v.id,'label',v.label,'price',v.price,'sellerBasePrice',v.seller_base_price,
-    'oldPrice',v.old_price,'stock',v.stock
-   )) order by v.id),'[]') from public.variants v where v.product_id=p.id and v.active)
-  ) x from public.products p
+  -- Preserve the original customer, order, campaign and ticket snapshot while
+  -- extending catalog rows for sellers and admin-only wholesale pricing.
+  result:=private.snapshot_before_wholesale(u,admin_scope);
+  select coalesce(jsonb_agg(
+    p.data||jsonb_build_object(
+      'id',p.id,
+      'published',p.published,
+      'revision',p.revision,
+      'sellerId',p.seller_id,
+      'variants',(
+        select coalesce(jsonb_agg(
+          jsonb_strip_nulls(
+            jsonb_build_object(
+              'id',v.id,'label',v.label,'price',v.price,
+              'sellerBasePrice',v.seller_base_price,
+              'oldPrice',v.old_price,'stock',v.stock
+            ) || case
+              when admin_scope and w.product_id is not null then
+                jsonb_build_object('wholesale',jsonb_build_object(
+                  'enabled',w.enabled,'minimum',w.minimum,'step',w.step,'tiers',w.tiers
+                ))
+              else '{}'::jsonb
+            end
+          ) order by v.id
+        ),'[]'::jsonb)
+        from public.variants v
+        left join private.wholesale_prices w
+          on w.product_id=v.product_id and w.variant_id=v.id
+        where v.product_id=p.id and v.active
+      )
+    ) order by p.updated_at desc
+  ),'[]'::jsonb) into products
+  from public.products p
   where (p.published or admin_scope)
     and (admin_scope or coalesce((p.data->>'retailEnabled')::boolean,true))
     and (admin_scope or p.seller_id is null or public.gooby_marketplace_seller_enabled(p.seller_id))
-  order by p.updated_at desc limit 1000
- ) q;
- select coalesce(jsonb_agg(private.order_view(o)),'[]') into os from (
-  select * from public.orders where user_id=u or (admin_scope and r in ('owner','manager','fulfilment'))
-  order by created_at desc,id desc limit 100
- ) o;
- select coalesce(jsonb_agg(t.data||jsonb_build_object('id',t.id,'status',t.status,'createdAt',t.created_at)),'[]')
- into ts from (
-  select * from public.tickets where user_id=u or (admin_scope and r in ('owner','manager','fulfilment'))
-  order by created_at desc limit 100
- ) t;
- return jsonb_build_object(
-  'products',p,
-  'campaigns',(select coalesce(jsonb_agg(data),'[]') from public.campaigns where admin_scope or (data->>'active')::boolean),
-  'delivery',(select data||jsonb_build_object('revision',revision) from public.shop_settings where id),
-  'customer',c,'orders',os,'tickets',ts,'role',r
- );
+  limit 1000;
+
+  return jsonb_set(result,'{products}',products)
+    || jsonb_build_object('wholesale',private.wholesale_snapshot(u,admin_scope));
 end $$;
 
 create or replace function private.reserve(u uuid,k uuid,d jsonb,is_test boolean) returns jsonb
