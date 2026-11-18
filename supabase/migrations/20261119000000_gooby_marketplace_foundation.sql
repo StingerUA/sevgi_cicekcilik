@@ -408,11 +408,14 @@ begin
       )
     ) order by p.updated_at desc
   ),'[]'::jsonb) into products
-  from public.products p
-  where (p.published or admin_scope)
-    and (admin_scope or coalesce((p.data->>'retailEnabled')::boolean,true))
-    and (admin_scope or p.seller_id is null or public.gooby_marketplace_seller_enabled(p.seller_id))
-  limit 1000;
+  from (
+    select * from public.products p
+    where (p.published or admin_scope)
+      and (admin_scope or coalesce((p.data->>'retailEnabled')::boolean,true))
+      and (admin_scope or p.seller_id is null or public.gooby_marketplace_seller_enabled(p.seller_id))
+    order by p.updated_at desc
+    limit 1000
+  ) p;
 
   return jsonb_set(result,'{products}',products)
     || jsonb_build_object('wholesale',private.wholesale_snapshot(u,admin_scope));
