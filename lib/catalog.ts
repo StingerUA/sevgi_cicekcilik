@@ -1,16 +1,18 @@
 export type Category = { id: string; name: string; short: string; image: string; color: string };
 import type {WholesaleRule,WholesaleState,BusinessProfile} from './wholesale';
-export type Variant = { id: string; label: string; price: number; oldPrice?: number; stock: number; wholesale?:WholesaleRule };
-export type Product = { revision?: number; id: string; name: string; description: string; category: string; origin: string; images: string[]; variants: Variant[]; published: boolean; featured: boolean; badge?: string; retailEnabled?:boolean };
+export type Variant = { id: string; label: string; price: number; oldPrice?: number; stock: number; wholesale?:WholesaleRule; sellerBasePrice?:number };
+export type ProductTranslation = { name: string; description: string };
+export type Product = { revision?: number; id: string; name: string; description: string; translations?:Partial<Record<'tr'|'en'|'ru',ProductTranslation>>; sellerId?:string; category: string; origin: string; images: string[]; variants: Variant[]; published: boolean; featured: boolean; badge?: string; retailEnabled?:boolean };
 export type CartItem = { productId: string; variantId: string; quantity: number };
 export type Address = { id: string; label: string; name: string; phone: string; district: string; line: string; details: string; lat?: number; lng?: number };
 export type OrderStatus = 'Alındı' | 'Hazırlanıyor' | 'Yola çıktı' | 'Teslim edildi' | 'İptal edildi';
 export type Order = { id: string; createdAt: string; status: OrderStatus; items: { name: string; unit: string; quantity: number; price: number; image: string; productId: string; variantId: string }[]; subtotal: number; discount: number; delivery: number; total: number; address: Address; note: string; leaveAtDoor: boolean; noBell: boolean; test: boolean; paymentStatus?: string; expiresAt?: string; channel?:'retail'|'wholesale';business?:BusinessProfile;paymentMethod?:string };
 export type Campaign = { id: string; name: string; description: string; code: string; amount: number; min: number; active: boolean; firstOrderOnly?: boolean };
 export type Ticket = { id: string; topic: string; subject: string; body: string; createdAt: string; status: 'Yeni'|'İnceleniyor'|'Çözüldü' };
-export type Store = { version: 1; products: Product[]; cart: CartItem[]; wholesale?:WholesaleState; favorites: string[]; addresses: Address[]; selectedAddress: string; orders: Order[]; campaigns: Campaign[]; profile: { name: string; email: string; phone: string; preview: boolean }; preferences: { email: boolean; push: boolean; sms: boolean; theme: 'light'|'dark' }; delivery: { revision?: number; fee: number; freeOver: number; minimum: number; districts: string[] }; tickets: Ticket[] };
+export type Store = { version: 1; products: Product[]; cart: CartItem[]; wholesale?:WholesaleState; favorites: string[]; addresses: Address[]; selectedAddress: string; orders: Order[]; campaigns: Campaign[]; profile: { name: string; email: string; phone: string; preview: boolean }; preferences: { email: boolean; push: boolean; sms: boolean; theme: 'light'|'dark'; language:'tr'|'en'|'ru' }; delivery: { revision?: number; fee: number; freeOver: number; minimum: number; districts: string[] }; tickets: Ticket[] };
 export const categories: Category[] = [
  {id:'all',name:'Tüm ürünler',short:'Tümü',image:'/assets/cheese.jpg',color:'#edf6ed'},
+ {id:'gida',name:'Gıda & İçecek',short:'Gıda',image:'/assets/produce.jpg',color:'#edf6e9'},
  {id:'peynir',name:'Peynir & Süt',short:'Peynir & Süt',image:'/assets/cheese.jpg',color:'#f8f0df'},
  {id:'zeytin',name:'Zeytin & Zeytinyağı',short:'Zeytin',image:'/assets/olives.jpg',color:'#eef0dc'},
  {id:'bal',name:'Bal & Reçel',short:'Bal & Reçel',image:'/assets/honey.jpg',color:'#fff1d9'},
@@ -19,6 +21,18 @@ export const categories: Category[] = [
  {id:'kuruyemis',name:'Kuruyemiş',short:'Kuruyemiş',image:'/assets/nuts.jpg',color:'#f5eee3'},
  {id:'firin',name:'Fırından',short:'Fırından',image:'/assets/bread.jpg',color:'#f9eddb'},
  {id:'yoresel',name:'Yöresel Lezzetler',short:'Yöresel',image:'/assets/honey.jpg',color:'#f1ecf2'},
+ {id:'ev-yasam',name:'Ev & Yaşam',short:'Ev & Yaşam',image:'/assets/produce.jpg',color:'#edf0f6'},
+ {id:'mutfak',name:'Mutfak & Sofra',short:'Mutfak',image:'/assets/bread.jpg',color:'#f9eddb'},
+ {id:'elektronik',name:'Elektronik',short:'Elektronik',image:'/assets/nuts.jpg',color:'#eaf0f7'},
+ {id:'beyaz-esya',name:'Beyaz Eşya & Ev Aletleri',short:'Ev Aletleri',image:'/assets/yogurt.jpg',color:'#edf1f5'},
+ {id:'kozmetik',name:'Kozmetik & Kişisel Bakım',short:'Kozmetik',image:'/assets/honey.jpg',color:'#f8eaf0'},
+ {id:'giyim',name:'Giyim & Aksesuar',short:'Giyim',image:'/assets/produce.jpg',color:'#f0edf6'},
+ {id:'bebek-cocuk',name:'Anne, Bebek & Çocuk',short:'Bebek & Çocuk',image:'/assets/cheese.jpg',color:'#f7edf1'},
+ {id:'spor',name:'Spor & Outdoor',short:'Spor',image:'/assets/nuts.jpg',color:'#edf3e9'},
+ {id:'evcil-hayvan',name:'Evcil Hayvan',short:'Evcil Hayvan',image:'/assets/produce.jpg',color:'#f2eee5'},
+ {id:'kitap-kirtasiye',name:'Kitap & Kırtasiye',short:'Kitap',image:'/assets/bread.jpg',color:'#f2eee7'},
+ {id:'bahce-tamir',name:'Bahçe & Hırdavat',short:'Bahçe',image:'/assets/produce.jpg',color:'#eaf2e7'},
+ {id:'oto',name:'Otomobil & Motosiklet',short:'Otomotiv',image:'/assets/nuts.jpg',color:'#edf0f2'},
 ];
 const p = (id:string,name:string,category:string,image:string,price:number,unit:string,origin:string,oldPrice?:number,badge?:string):Product => ({id,name,category,origin,images:[`/assets/${image}.jpg`],description:`Sofranıza yakışan ${name.toLocaleLowerCase('tr-TR')}. Özenle seçilmiş lezzetleri Gooby ile keşfedin. Bu ön izlemedeki ürün, fiyat ve stok bilgileri örnektir; görseller temsilidir.`,variants:[{id:'standard',label:unit,price,oldPrice,stock:24}],published:true,featured:true,badge});
 export const initialProducts: Product[] = [
@@ -35,7 +49,7 @@ export const initialProducts: Product[] = [
 ];
 initialProducts[0].variants.push({id:'large',label:'1 kg',price:38000,oldPrice:60000,stock:12});
 initialProducts[1].variants.push({id:'large',label:'1 kg',price:27500,stock:18});
-export const initialStore:Store={version:1,products:initialProducts,cart:[],favorites:[],addresses:[],selectedAddress:'',orders:[],campaigns:[{id:'welcome',name:'İlk sepetinize güzel bir başlangıç',description:'600 TL ve üzeri örnek sepetlerde 200 TL indirim.',code:'MERHABA200',amount:20000,min:60000,active:true,firstOrderOnly:true}],profile:{name:'',email:'',phone:'',preview:false},preferences:{email:false,push:false,sms:false,theme:'light'},delivery:{fee:4900,freeOver:75000,minimum:20000,districts:['Efeler','İncirliova']},tickets:[]};
+export const initialStore:Store={version:1,products:initialProducts,cart:[],favorites:[],addresses:[],selectedAddress:'',orders:[],campaigns:[{id:'welcome',name:'İlk sepetinize güzel bir başlangıç',description:'600 TL ve üzeri örnek sepetlerde 200 TL indirim.',code:'MERHABA200',amount:20000,min:60000,active:true,firstOrderOnly:true}],profile:{name:'',email:'',phone:'',preview:false},preferences:{email:false,push:false,sms:false,theme:'light',language:'tr'},delivery:{fee:4900,freeOver:75000,minimum:20000,districts:['Efeler','İncirliova']},tickets:[]};
 export const money=(value:number)=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:2}).format(value/100);
 export const statuses:OrderStatus[]=['Alındı','Hazırlanıyor','Yola çıktı','Teslim edildi','İptal edildi'];
 export function cartLines(store:Store) {return store.cart.flatMap(item=>{const product=store.products.find(p=>p.id===item.productId);const variant=product?.variants.find(v=>v.id===item.variantId);return product&&variant?[{...item,product,variant}]:[];});}
