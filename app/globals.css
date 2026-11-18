@@ -274,3 +274,9 @@ img,video,iframe{max-width:100%}
   .banner-admin-editor{place-items:start center}
   .banner-admin-editor>.admin-panel{max-height:calc(100dvh - 20px);margin:0 auto}
 }
+
+.seller-checkout-choice{display:grid;gap:8px;padding:14px;border:1px solid var(--line);border-radius:13px;margin:12px 0 18px;background:var(--soft)}
+.seller-checkout-choice p{margin:0 0 4px;color:var(--muted);font-size:12px}
+.seller-checkout-choice button{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.seller-checkout-choice button.active{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.seller-checkout-choice button span{font-size:11px;color:var(--muted);text-align:right}

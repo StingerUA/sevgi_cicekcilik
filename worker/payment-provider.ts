@@ -12,5 +12,5 @@ export async function initializePayment(env:Env,order:PaymentRecord['order'],buy
  if(paymentProvider(env)==='paytr'){await initializePaytr(env,order,buyer,ip);return `/odeme?order=${order.id}`;}
  return initialize(env,order,buyer,identity!,ip);
 }
-export async function reconcilePayment(env:Env,record:PaymentRecord){if(isPaytr(record))return false;return reconcile(env,record);}
+export async function reconcilePayment(env:Env,record:PaymentRecord){if(record.order.paymentMethod==='marketplace_demo'||record.payment.details?.provider==='marketplace_demo')return false;if(isPaytr(record))return false;return reconcile(env,record);}
 export function resumePaymentUrl(url:string,orderId:string){return url.startsWith('https://www.paytr.com/odeme/guvenli/')?`/odeme?order=${orderId}`:url;}

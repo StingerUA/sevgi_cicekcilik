@@ -26,3 +26,23 @@ test('unconfigured production backend fails closed',async()=>{const response=awa
 test('webhook with missing signature cannot change state',async()=>{globalThis.fetch=()=>{throw new Error('must not reach network');};const response=await worker.fetch(new Request(env.APP_ORIGIN+'/api/payments/webhook',{method:'POST',body:JSON.stringify({token:'t'})}),env,{});assert.equal(response.status,401);});
 test('stopping live sales still reconciles payments already in progress',async()=>{let state;globalThis.fetch=async(url,options)=>{if(String(url).includes('iyzipay.com')){assert.equal(new URL(url).origin,'https://api.iyzipay.com');return Response.json(await signedResult());}state=JSON.parse(options.body).p_data.state;return Response.json({});};await reconcile({...env,PAYMENT_MODE:'live',SALES_ENABLED:'false'},{...record,order:{...order,test:false}});assert.equal(state,'paid');});
 test('stopping live sales prevents a new payment initialization',async()=>{globalThis.fetch=()=>{throw new Error('must not reach network');};await assert.rejects(initialize({...env,PAYMENT_MODE:'live',SALES_ENABLED:'false'},{...order,test:false},{id:'buyer',email:'test@example.com'},'12345678901','127.0.0.1'),/Canlı satış/);});
+
+
+test('marketplace demo order status never contacts PayTR or iyzico',async()=>{
+ const calls=[];
+ globalThis.fetch=async(url)=>{
+  const target=String(url);calls.push(target);
+  if(target.endsWith('/auth/v1/user'))return Response.json({id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',email:'buyer@example.com',email_confirmed_at:'2026-10-21T00:00:00Z'});
+  if(target.endsWith('/rest/v1/rpc/gooby_snapshot'))return Response.json({orders:[{id:order.id,paymentStatus:'paid',paymentMethod:'marketplace_demo',test:true}]});
+  if(target.endsWith('/rest/v1/rpc/gooby_order_payment'))return Response.json({order:{...order,paymentStatus:'paid',paymentMethod:'marketplace_demo'},payment:{token:'marketplace-demo:test',details:{provider:'marketplace_demo',realFunds:false}}});
+  throw new Error('Unexpected network request: '+target);
+ };
+ const response=await worker.fetch(new Request(env.APP_ORIGIN+'/api/orders/'+order.id+'/payment',{headers:{Authorization:'Bearer valid'}}),env,{});
+ assert.equal(response.status,200);
+ const result=await response.json();
+ assert.equal(result.provider,'marketplace_demo');
+ assert.equal(result.demo,true);
+ assert.equal(result.realFunds,false);
+ assert.equal(result.url,null);
+ assert.equal(calls.some(x=>/paytr|iyzipay\.com/.test(x)),false);
+});

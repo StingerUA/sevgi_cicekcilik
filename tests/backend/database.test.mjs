@@ -240,3 +240,80 @@ test('wholesale delivery uses the same 750 TL server threshold',async()=>{
  const one=await reserveBulk(U,crypto.randomUUID(),{...bulkData(1),expectedTotal:42400});assert.equal(one.order.delivery,4900);
  const two=await reserveBulk(U,crypto.randomUUID(),{...bulkData(2),expectedTotal:75000});assert.equal(two.order.delivery,0);
 });
+
+test('marketplace demo checkout adds exactly 10 percent and records seller earnings without a real transfer',async()=>{
+ await run('gooby_seller_admin',[A,'create',JSON.stringify({userId:U,storeName:'Seller Store',sellerType:'individual',contactPhone:'05310000000'})]);
+ await run('gooby_seller_admin',[A,'status',JSON.stringify({userId:U,status:'approved'})]);
+ await command(U,'customer.save',{addresses:[{...addr,district:'Remote district'}]});
+ const saved=await run('gooby_seller_product_save',[U,JSON.stringify({
+  id:'seller-honey',name:'Seller honey',description:'Local honey',origin:'Aydın',category:'gida',
+  images:['/assets/cheese.jpg'],translations:{tr:{name:'Satıcı balı',description:'Yerel bal'},en:{name:'Seller honey',description:'Local honey'},ru:{name:'Мёд продавца',description:'Местный мёд'}},
+  variants:[{id:'standard',label:'500 g',sellerBasePrice:10000,stock:10}],revision:0
+ })]);
+ assert.equal(saved.variants[0].sellerBasePrice,10000);
+ assert.equal(saved.variants[0].price,11000);
+ assert.equal(saved.published,false);
+ await sql("update public.products set published=true where id='seller-honey'");
+ const catalog=await run('gooby_snapshot',[null,false]);
+ const visible=catalog.products.find(p=>p.id==='seller-honey');
+ assert.equal(visible.sellerId!==null,true);
+ assert.equal(visible.variants[0].price,11000);
+ const payload={cart:[{productId:'seller-honey',variantId:'standard',quantity:1}],addressId:addr.id,coupon:'',note:'',leaveAtDoor:false,noBell:false,expectedTotal:11000};
+ const result=await run('gooby_marketplace_demo_checkout',[U,crypto.randomUUID(),JSON.stringify(payload)]);
+ assert.equal(result.demo,true);
+ assert.equal(result.realFunds,false);
+ assert.equal(result.order.test,true);
+ assert.equal(result.order.paymentStatus,'paid');
+ assert.equal(result.order.paymentMethod,'marketplace_demo');
+ assert.equal(result.order.delivery,0);
+ assert.equal(result.order.total,11000);
+ assert.equal(Number((await sql("select stock from public.variants where product_id='seller-honey' and id='standard'")).rows[0].stock),10);
+ assert.equal((await sql("select stock_released from public.orders where id=$1",[result.order.id])).rows[0].stock_released,true);
+ const dashboard=await run('gooby_seller_dashboard',[U]);
+ assert.equal(dashboard.stats.grossSales,11000);
+ assert.equal(dashboard.stats.commission,1000);
+ assert.equal(dashboard.stats.sellerEarnings,10000);
+ const sellerOrder=dashboard.orders[0];
+ assert.equal(sellerOrder.demoPayment,true);
+ assert.equal(sellerOrder.transferStatus,'not_ready');
+ assert.equal(sellerOrder.address.phone,addr.phone);
+ await run('gooby_seller_order_update',[U,result.order.id,JSON.stringify({status:'preparing'})]);
+ assert.equal((await run('gooby_snapshot',[U,false])).orders[0].status,'Hazırlanıyor');
+ await run('gooby_seller_order_update',[U,result.order.id,JSON.stringify({status:'shipped',trackingCode:'DEMO-TRACK-1',shippingCarrier:'Demo courier'})]);
+ assert.equal((await run('gooby_snapshot',[U,false])).orders[0].status,'Yola çıktı');
+ await run('gooby_seller_order_update',[U,result.order.id,JSON.stringify({status:'delivered'})]);
+ assert.equal((await run('gooby_snapshot',[U,false])).orders[0].status,'Teslim edildi');
+ const financial=(await sql("select gross_total,commission_total,seller_earnings,transfer_status from public.marketplace_seller_orders")).rows[0];
+ assert.deepEqual(financial,{gross_total:11000,commission_total:1000,seller_earnings:10000,transfer_status:'not_ready'});
+});
+
+test('demo seller checkout rejects mixed Gooby baskets and regular PayTR checkout cannot accept seller items',async()=>{
+ await run('gooby_seller_admin',[A,'create',JSON.stringify({userId:U,storeName:'Seller Store',sellerType:'individual',contactPhone:'05310000000'})]);
+ await run('gooby_seller_admin',[A,'status',JSON.stringify({userId:U,status:'approved'})]);
+ await command(U,'customer.save',{addresses:[addr]});
+ await run('gooby_seller_product_save',[U,JSON.stringify({
+  id:'seller-item',name:'Seller item',description:'',origin:'Türkiye',category:'gida',
+  images:['/assets/cheese.jpg'],variants:[{id:'standard',label:'1 unit',sellerBasePrice:30000,stock:10}],revision:0
+ })]);
+ await sql("update public.products set published=true where id='seller-item'");
+ const mixed={cart:[{productId:'seller-item',variantId:'standard',quantity:1},{productId:'cheese',variantId:'standard',quantity:1}],addressId:addr.id,coupon:'',note:'',leaveAtDoor:false,noBell:false,expectedTotal:0};
+ await assert.rejects(run('gooby_marketplace_demo_checkout',[U,crypto.randomUUID(),JSON.stringify(mixed)]),/yalnızca onaylı üçüncü taraf satıcı ürünleri/);
+ const regular={cart:[{productId:'seller-item',variantId:'standard',quantity:1}],addressId:addr.id,coupon:'',note:'',leaveAtDoor:false,noBell:false,expectedTotal:37900};
+ await assert.rejects(reserve(U,crypto.randomUUID(),regular),/Üçüncü taraf satıcı ödemeleri henüz etkin değil\./);
+ assert.equal((await sql('select count(*)::int n from public.orders')).rows[0].n,0);
+ assert.equal(await stock(),10);
+});
+
+
+test('seller demo checkout rejects a stale buyer-visible total atomically',async()=>{
+ await run('gooby_seller_admin',[A,'create',JSON.stringify({userId:U,storeName:'Seller Store',sellerType:'individual',contactPhone:'05310000000'})]);
+ await run('gooby_seller_admin',[A,'status',JSON.stringify({userId:U,status:'approved'})]);
+ await command(U,'customer.save',{addresses:[addr]});
+ await run('gooby_seller_product_save',[U,JSON.stringify({id:'seller-price-check',name:'Price check item',description:'',origin:'Türkiye',category:'gida',images:['/assets/cheese.jpg'],variants:[{id:'standard',label:'1 item',sellerBasePrice:10000,stock:3}],revision:0})]);
+ await sql("update public.products set published=true where id='seller-price-check'");
+ const payload={cart:[{productId:'seller-price-check',variantId:'standard',quantity:1}],addressId:addr.id,coupon:'',note:'',leaveAtDoor:false,noBell:false,expectedTotal:10000};
+ await assert.rejects(run('gooby_marketplace_demo_checkout',[U,crypto.randomUUID(),JSON.stringify(payload)]),/Fiyat değişti/);
+ assert.equal((await sql("select stock from public.variants where product_id='seller-price-check'")).rows[0].stock,3);
+ assert.equal((await sql("select count(*)::int n from public.orders")).rows[0].n,0);
+ assert.equal((await sql("select count(*)::int n from private.payments")).rows[0].n,0);
+});

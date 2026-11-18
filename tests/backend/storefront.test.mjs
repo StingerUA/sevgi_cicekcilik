@@ -176,3 +176,14 @@ test('bulk marketing cannot launch while İYS live delivery is not enabled',asyn
   assert.equal(res.status,409);
  }finally{globalThis.fetch=saved;}
 });
+
+
+test('mixed Gooby and seller baskets are split into independent checkout groups',async()=>{
+ const shop=await readFile('app/components/Shop.tsx','utf8');
+ assert.match(shop,/seller-checkout-choice/);
+ assert.match(shop,/checkoutGroup==='sellers'\?sellerCart:goobyCart/);
+ assert.match(shop,/live\.marketplaceDemoCheckout/);
+ assert.match(shop,/setCheckoutGroup\('gooby'\)/);
+ assert.match(shop,/setCheckoutGroup\('sellers'\)/);
+ assert.doesNotMatch(shop,/if\(mixedSellerCart\)\{setFormError/);
+});
