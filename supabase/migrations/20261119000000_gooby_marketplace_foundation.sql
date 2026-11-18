@@ -342,7 +342,6 @@ create function public.gooby_seller_admin_list(p_user uuid) returns jsonb
 language sql security invoker set search_path='' as $
   select private.marketplace_seller_admin_list(p_user)
 $;
-
 revoke execute on function private.marketplace_seller_admin_list(uuid),
   public.gooby_seller_admin_list(uuid) from public,anon,authenticated;
 grant execute on function public.gooby_seller_admin_list(uuid) to service_role;
