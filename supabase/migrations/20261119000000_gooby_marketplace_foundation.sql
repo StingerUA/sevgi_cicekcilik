@@ -386,6 +386,7 @@ begin
    )) order by v.id),'[]') from public.variants v where v.product_id=p.id and v.active)
   ) x from public.products p
   where (p.published or admin_scope)
+    and (admin_scope or coalesce((p.data->>'retailEnabled')::boolean,true))
     and (admin_scope or p.seller_id is null or public.gooby_marketplace_seller_enabled(p.seller_id))
   order by p.updated_at desc limit 1000
  ) q;
@@ -520,13 +521,8 @@ begin
   perform set_config('gooby.marketplace_demo','true',true);
   reserved := private.reserve(u,k,d-'expectedTotal',true);
   oid := (reserved->'order'->>'id')::uuid;
-  update public.orders
-  set total=subtotal-discount,
-      snapshot=snapshot||jsonb_build_object(
-        'delivery',0,'total',subtotal-discount,
-        'paymentMethod','marketplace_demo','demoPayment',true
-      )
-  where id=oid;
+  -- Seller-only delivery was excluded by private.reserve above; preserve its server-calculated total.
+  update public.orders set snapshot=snapshot||jsonb_build_object('paymentMethod','marketplace_demo','demoPayment',true) where id=oid;
   token := 'marketplace-demo:'||replace(oid::text,'-','');
   perform private.payment_action('attach',jsonb_build_object(
     'orderId',oid,'token',token,'checkoutUrl',null
