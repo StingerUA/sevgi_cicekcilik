@@ -37,6 +37,7 @@ const common:Record<string,Record<Locale,string>>={
  'seller.dashboard':{tr:'Satıcı paneli',en:'Seller dashboard',ru:'Кабинет продавца'},
  'seller.pending':{tr:'Satıcı hesabınız inceleme bekliyor.',en:'Your seller account is awaiting review.',ru:'Ваша заявка продавца ожидает рассмотрения.'},
  'seller.notApproved':{tr:'Satıcı hesabınız henüz etkin değil.',en:'Your seller account is not active yet.',ru:'Ваш аккаунт продавца пока не активирован.'},
+ 'product.seller':{tr:'Satıcı',en:'Seller',ru:'Продавец'},
  'catalog.all':{tr:'Tüm ürünler',en:'All products',ru:'Все товары'},
  'catalog.food':{tr:'Gıda & İçecek',en:'Food & Drinks',ru:'Продукты и напитки'}
 };
