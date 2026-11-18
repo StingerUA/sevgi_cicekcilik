@@ -303,3 +303,17 @@ test('demo seller checkout rejects mixed Gooby baskets and regular PayTR checkou
  assert.equal((await sql('select count(*)::int n from public.orders')).rows[0].n,0);
  assert.equal(await stock(),10);
 });
+
+
+test('seller demo checkout rejects a stale buyer-visible total atomically',async()=>{
+ await run('gooby_seller_admin',[A,'create',JSON.stringify({userId:U,storeName:'Seller Store',sellerType:'individual',contactPhone:'05310000000'})]);
+ await run('gooby_seller_admin',[A,'status',JSON.stringify({userId:U,status:'approved'})]);
+ await command(U,'customer.save',{addresses:[addr]});
+ await run('gooby_seller_product_save',[U,JSON.stringify({id:'seller-price-check',name:'Price check item',description:'',origin:'Türkiye',category:'gida',images:['/assets/cheese.jpg'],variants:[{id:'standard',label:'1 item',sellerBasePrice:10000,stock:3}],revision:0})]);
+ await sql("update public.products set published=true where id='seller-price-check'");
+ const payload={cart:[{productId:'seller-price-check',variantId:'standard',quantity:1}],addressId:addr.id,coupon:'',note:'',leaveAtDoor:false,noBell:false,expectedTotal:10000};
+ await assert.rejects(run('gooby_marketplace_demo_checkout',[U,crypto.randomUUID(),JSON.stringify(payload)]),/Fiyat değişti/);
+ assert.equal((await sql("select stock from public.variants where product_id='seller-price-check'")).rows[0].stock,3);
+ assert.equal((await sql("select count(*)::int n from public.orders")).rows[0].n,0);
+ assert.equal((await sql("select count(*)::int n from private.payments")).rows[0].n,0);
+});
