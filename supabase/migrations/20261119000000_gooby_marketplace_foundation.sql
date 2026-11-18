@@ -469,8 +469,10 @@ begin
     if (item->>'quantity')::integer not between 1 and 100 or (item->>'quantity')::numeric<>(item->>'quantity')::integer then
       raise exception 'Geçersiz adet.';
     end if;
-    select vv.*,p.data,p.published into v
-    from public.variants vv join public.products p on p.id=vv.product_id
+    select vv.*,p.data,p.published,p.seller_id,s.store_name as seller_name into v
+    from public.variants vv
+    join public.products p on p.id=vv.product_id
+    left join public.marketplace_sellers s on s.id=p.seller_id
     where vv.product_id=item->>'productId' and vv.id=item->>'variantId' and vv.active
     for update of vv;
     if not found or not v.published or not coalesce((v.data->>'retailEnabled')::boolean,true) or v.stock<(item->>'quantity')::integer then
@@ -479,6 +481,7 @@ begin
     subtotal:=subtotal+v.price*(item->>'quantity')::integer;
     items:=items||jsonb_build_array(jsonb_build_object(
       'productId',v.product_id,'variantId',v.id,'name',v.data->>'name',
+      'sellerId',v.seller_id,'sellerName',v.seller_name,
       'unit',v.label,'price',v.price,'quantity',(item->>'quantity')::integer,
       'image',v.data->'images'->>0
     ));
