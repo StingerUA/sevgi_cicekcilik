@@ -52,6 +52,31 @@ create table public.marketplace_seller_orders (
 create index marketplace_seller_orders_seller_created on public.marketplace_seller_orders(seller_id,created_at desc);
 create index marketplace_seller_orders_transfer on public.marketplace_seller_orders(transfer_status,updated_at) where transfer_status <> 'paid';
 
+-- This remains false until the dedicated PayTR Marketplace checkout and transfer
+-- callbacks are deployed and accepted by PayTR. Ordinary iFrame payments must not
+-- accidentally collect funds for third-party seller listings.
+create table public.marketplace_settings (
+  id boolean primary key default true check (id),
+  payments_enabled boolean not null default false,
+  commission_bps integer not null default 1000 check (commission_bps = 1000),
+  updated_at timestamptz not null default now()
+);
+insert into public.marketplace_settings(id,payments_enabled,commission_bps) values(true,false,1000);
+alter table public.marketplace_settings enable row level security;
+revoke all on public.marketplace_settings from public,anon,authenticated;
+grant all on public.marketplace_settings to service_role;
+
+create function public.gooby_marketplace_seller_enabled(p_seller uuid) returns boolean
+language sql stable security definer set search_path='' as $
+  select coalesce((
+    select s.status='approved' and s.payout_enabled and m.payments_enabled
+    from public.marketplace_sellers s cross join public.marketplace_settings m
+    where s.id=p_seller and m.id
+  ),false)
+$;
+revoke execute on function public.gooby_marketplace_seller_enabled(uuid) from public;
+grant execute on function public.gooby_marketplace_seller_enabled(uuid) to anon,authenticated,service_role;
+
 alter table public.marketplace_sellers enable row level security;
 alter table public.marketplace_seller_orders enable row level security;
 revoke all on public.marketplace_sellers, public.marketplace_seller_orders from public, anon, authenticated;
@@ -61,11 +86,37 @@ grant all on public.marketplace_sellers, public.marketplace_seller_orders to ser
 -- the PayTR marketplace submerchant has been enabled for that seller.
 alter policy public_products on public.products
   using (published and (
-    seller_id is null or exists (
-      select 1 from public.marketplace_sellers s
-      where s.id = seller_id and s.status = 'approved' and s.payout_enabled
-    )
+    seller_id is null or public.gooby_marketplace_seller_enabled(seller_id)
   ));
+
+create function private.marketplace_product_publish_guard() returns trigger
+language plpgsql security definer set search_path='' as $
+begin
+  if new.seller_id is not null and new.published and not public.gooby_marketplace_seller_enabled(new.seller_id) then
+    raise exception 'Üçüncü taraf satıcı ürünleri PayTR Pazaryeri ödeme bağlantısı etkinleşmeden yayınlanamaz.';
+  end if;
+  return new;
+end $;
+create trigger marketplace_product_publish_guard
+before insert or update of seller_id,published on public.products
+for each row execute function private.marketplace_product_publish_guard();
+
+create function private.marketplace_order_payment_guard() returns trigger
+language plpgsql security definer set search_path='' as $
+begin
+  if exists (
+    select 1
+    from jsonb_array_elements(coalesce(new.snapshot->'items','[]'::jsonb)) item
+    join public.products p on p.id=item->>'productId'
+    where p.seller_id is not null
+  ) and not (select payments_enabled from public.marketplace_settings where id) then
+    raise exception 'Üçüncü taraf satıcı siparişleri için PayTR Pazaryeri bağlantısı henüz etkin değil.';
+  end if;
+  return new;
+end $;
+create trigger marketplace_order_payment_guard
+before insert on public.orders for each row
+execute function private.marketplace_order_payment_guard();
 
 create function private.marketplace_variant_price() returns trigger
 language plpgsql set search_path='' as $$
