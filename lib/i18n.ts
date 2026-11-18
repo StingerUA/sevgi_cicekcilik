@@ -1,6 +1,7 @@
 export type Locale='tr'|'en'|'ru';
 type CategoryCopy={name:string;short:string};
 const categories:Record<string,Record<Locale,CategoryCopy>>={
+ all:{tr:{name:'Tüm ürünler',short:'Tümü'},en:{name:'All products',short:'All'},ru:{name:'Все товары',short:'Все'}},
  gida:{tr:{name:'Gıda & İçecek',short:'Gıda'},en:{name:'Food & Drinks',short:'Food'},ru:{name:'Продукты и напитки',short:'Продукты'}},
  peynir:{tr:{name:'Peynir & Süt',short:'Peynir & Süt'},en:{name:'Cheese & Dairy',short:'Dairy'},ru:{name:'Сыры и молочные продукты',short:'Молочные'}},
  zeytin:{tr:{name:'Zeytin & Zeytinyağı',short:'Zeytin'},en:{name:'Olives & Olive Oil',short:'Olives'},ru:{name:'Оливки и оливковое масло',short:'Оливки'}},
@@ -38,6 +39,15 @@ const common:Record<string,Record<Locale,string>>={
  'seller.pending':{tr:'Satıcı hesabınız inceleme bekliyor.',en:'Your seller account is awaiting review.',ru:'Ваша заявка продавца ожидает рассмотрения.'},
  'seller.notApproved':{tr:'Satıcı hesabınız henüz etkin değil.',en:'Your seller account is not active yet.',ru:'Ваш аккаунт продавца пока не активирован.'},
  'product.seller':{tr:'Satıcı',en:'Seller',ru:'Продавец'},
+ 'checkout.sellerDemoTitle':{tr:'Demo ödeme',en:'Demo payment',ru:'Демо-платёж'},
+ 'checkout.sellerDemoNotice':{tr:'Bu, üçüncü taraf satıcı için demo ödemedir. Kart bilgisi istenmez, gerçek para tahsil edilmez ve satıcıya gerçek ödeme yapılmaz.',en:'This is a demo payment for a third-party seller. No card details are requested, no money is collected, and the seller receives no real payout.',ru:'Это демонстрационный платёж стороннему продавцу. Данные карты не запрашиваются, деньги не списываются и продавцу не перечисляются.'},
+ 'checkout.sellerDeliveryNotice':{tr:'Teslimat, ürünü listeleyen satıcı tarafından ayrıca organize edilir. Gooby teslimat ücreti uygulanmaz.',en:'Delivery is arranged directly by the seller. Gooby delivery fees do not apply.',ru:'Доставку самостоятельно организует продавец. Доставка Gooby к этому заказу не применяется.'},
+ 'checkout.mixedCartNotice':{tr:'Şimdilik Gooby ürünlerini ve diğer satıcıların ürünlerini ayrı sipariş etmelisiniz.',en:'For now, Gooby products and third-party seller products must be ordered separately.',ru:'Пока товары Gooby и сторонних продавцов нужно заказывать отдельно.'},
+ 'checkout.sellerCouponNotice':{tr:'Gooby indirim kuponları diğer satıcıların ürünlerinde geçerli değildir.',en:'Gooby discount coupons cannot be used on third-party seller products.',ru:'Купоны Gooby не действуют на товары сторонних продавцов.'},
+ 'checkout.sellerDemoButton':{tr:'Demo siparişini oluştur',en:'Create demo order',ru:'Создать демо-заказ'},
+ 'checkout.demoAcknowledgement':{tr:'Bunun demo ödeme olduğunu ve gerçek para tahsil edilmeyeceğini anlıyorum.',en:'I understand this is a demo payment and no real money will be collected.',ru:'Я понимаю, что это демо-платёж и реальные деньги списываться не будут.'},
+ 'checkout.demoFinished':{tr:'Demo ödeme tamamlandı. Gerçek para tahsil edilmedi.',en:'Demo payment completed. No real money was collected.',ru:'Демо-платёж завершён. Реальные деньги не списывались.'},
+ 'checkout.demoOrderLabel':{tr:'DEMO · gerçek tahsilat yok',en:'DEMO · no real charge',ru:'ДЕМО · без списания'} ,
  'catalog.all':{tr:'Tüm ürünler',en:'All products',ru:'Все товары'},
  'catalog.food':{tr:'Gıda & İçecek',en:'Food & Drinks',ru:'Продукты и напитки'}
 };
