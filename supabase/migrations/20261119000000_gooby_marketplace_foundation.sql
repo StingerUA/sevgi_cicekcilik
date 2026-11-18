@@ -353,7 +353,7 @@ grant execute on function public.gooby_seller_admin_list(uuid) to service_role;
 
 create function private.marketplace_seller_order_update(u uuid,oid uuid,d jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
-declare seller public.marketplace_sellers; line public.marketplace_seller_orders; o public.orders; next_status text:=d->>'status';
+declare seller public.marketplace_sellers; line public.marketplace_seller_orders; o public.orders; next_status text:=d->>'status'; overall_status text;
 begin
   select * into seller from public.marketplace_sellers where user_id=u;
   if not found or seller.status <> 'approved' then raise exception 'Onaylı satıcı hesabı gerekiyor.'; end if;
@@ -370,8 +370,20 @@ begin
     shipping_carrier=coalesce(d->>'shippingCarrier',shipping_carrier),
     updated_at=now()
   where order_id=oid and seller_id=seller.id returning * into line;
+
+  -- Reflect seller fulfilment progress in the buyer-facing parent order.
+  -- For multi-seller carts, the parent moves only as far as the slowest seller.
+  select case
+    when bool_and(fulfilment_status='delivered') then 'Teslim edildi'
+    when bool_and(fulfilment_status in ('shipped','delivered')) then 'Yola çıktı'
+    when bool_and(fulfilment_status in ('preparing','shipped','delivered')) then 'Hazırlanıyor'
+    else 'Alındı'
+  end into overall_status
+  from public.marketplace_seller_orders where order_id=oid;
+  update public.orders set status=overall_status where id=oid;
+
   return to_jsonb(line);
-end $$;
+end $;
 
 create or replace function private.snapshot(u uuid,admin_scope boolean default false) returns jsonb language plpgsql security definer set search_path='' as $$
 declare result jsonb; products jsonb;
