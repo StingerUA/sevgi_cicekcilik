@@ -22,7 +22,7 @@ const categories:Record<string,Record<Locale,CategoryCopy>>={
  'evcil-hayvan':{tr:{name:'Evcil Hayvan',short:'Evcil Hayvan'},en:{name:'Pets',short:'Pets'},ru:{name:'Товары для животных',short:'Животным'}},
  'kitap-kirtasiye':{tr:{name:'Kitap & Kırtasiye',short:'Kitap'},en:{name:'Books & Stationery',short:'Books'},ru:{name:'Книги и канцелярия',short:'Книги'}},
  'bahce-tamir':{tr:{name:'Bahçe & Hırdavat',short:'Bahçe'},en:{name:'Garden & Hardware',short:'Garden'},ru:{name:'Сад и инструменты',short:'Сад'}},
- oto:{tr:{name:'Otomobil & Motosiklet',short:'Otomotiv'},en:{name:'Cars & Motorcycles',short:'Auto'},ru:{name:'Авто и мото',short:'Авто'}}
+ oto:{tr:{name:'Otomobil & Motosiklet',short:'Otomotiv'},en:{name:'Cars & Motorcycles',short:'Auto'},ru:{name:'Авто и мото',short:'Авто'}},
  'ev-mobilya':{tr:{name:'Mobilya',short:'Mobilya'},en:{name:'Furniture',short:'Furniture'},ru:{name:'Мебель',short:'Мебель'}},
  'ev-tekstili':{tr:{name:'Ev Tekstili',short:'Ev Tekstili'},en:{name:'Home Textiles',short:'Home Textiles'},ru:{name:'Домашний текстиль',short:'Домашний текстиль'}},
  'ev-aydinlatma':{tr:{name:'Aydınlatma',short:'Aydınlatma'},en:{name:'Lighting',short:'Lighting'},ru:{name:'Освещение',short:'Освещение'}},
