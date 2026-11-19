@@ -1,5 +1,7 @@
 'use client';
 import {useCallback,useEffect,useMemo,useState,FormEvent} from 'react';
+import type {ReactNode} from 'react';
+import LegalLinks from './LegalLinks';
 import {ArrowLeft,ArrowRight,Camera,Check,Clock,Package,Plus,RefreshCw,ShoppingBag,Truck} from 'lucide-react';
 import Link from 'next/link';
 import {categories,money,Product} from '../../lib/catalog';
@@ -60,6 +62,22 @@ const copy:Record<Locale,Record<string,string>>={
   basePrice:'Цена продавца',customerPrice:'Цена покупателю'
  }
 };
+function SellerSiteFrame({children}:{children:ReactNode}){
+ return <div className="seller-site-frame">
+  <header className="seller-site-header"><div className="seller-site-header-inner">
+   <a className="seller-site-brand" href="/" aria-label="Gooby ana sayfa"><img src="/assets/gooby-logo.png" alt="Gooby"/><span><b>GOOBY</b><small>SANAL MARKETİM</small></span></a>
+   <nav aria-label="Ana navigasyon"><a href="/">Alışveriş</a><a href="/#campaigns">Kampanyalar</a><a href="/toptan">Toptan</a></nav>
+   <a className="seller-site-header-cta" href="/">Mağazaya dön <ArrowLeft size={15}/></a>
+  </div></header>
+  {children}
+  <footer className="seller-site-footer"><div className="seller-site-footer-inner">
+   <div className="seller-site-footer-brand"><img src="/assets/gooby-logo.png" alt="Gooby"/><p>İyi lezzetler.<br/>Güzel sofralar.</p><small>Sanal marketim, her zaman yanımda.</small></div>
+   <div><h4>Gooby’yi keşfet</h4><a href="/">Tüm ürünler</a><a href="/#campaigns">Kampanyalar</a><a href="https://goobytr.com" target="_blank" rel="noreferrer">Gooby hakkında ↗</a></div>
+   <div><h4>Size yardımcı olalım</h4><a href="https://wa.me/905327464373">Bize yazın</a><a href="/seller">Satıcı hesabı</a><a href="/toptan">Toptan alışveriş</a></div>
+  </div><div className="seller-site-footer-bottom"><span>© {new Date().getFullYear()} Gooby</span><LegalLinks/><span>Gooby Perakende</span></div></footer>
+ </div>;
+}
+
 export default function SellerDashboard(){
  const {live,toast,store,setStore}=useStore();
  const [language,setLanguage]=useState<Locale>(store.preferences.language||'tr');
@@ -140,11 +158,11 @@ export default function SellerDashboard(){
   }catch(e){toast(e instanceof Error?e.message:text.error);}
   finally{setBusyOrder('');}
  }
- if(loading)return <main className="page-section"><p>{text.loading}</p></main>;
- if(error&&!dashboard)return <main className="page-section"><Link className="text-button" href="/"> <ArrowLeft size={16}/>{text.back}</Link><h1>{text.title}</h1><p>{error}</p><button className="primary" onClick={()=>void load()}><RefreshCw size={16}/>{text.retry}</button><p><a href="https://wa.me/905327464373">{text.whatsapp}</a></p></main>;
- if(!dashboard)return <main className="page-section"><Link className="text-button" href="/"><ArrowLeft size={16}/>{text.back}</Link><h1>{text.title}</h1><p>{text.pending}</p><div className="button-group"><Link className="primary" href="/#account">{text.login}</Link><a className="outline" href="https://wa.me/905327464373">{text.whatsapp}</a></div></main>;
+ if(loading)return <SellerSiteFrame><main className="page-section seller-dashboard seller-state"><p>{text.loading}</p></main></SellerSiteFrame>;
+ if(error&&!dashboard)return <SellerSiteFrame><main className="page-section seller-dashboard seller-state"><Link className="text-button" href="/"><ArrowLeft size={16}/>{text.back}</Link><h1>{text.title}</h1><p>{error}</p><button className="primary" onClick={()=>void load()}><RefreshCw size={16}/>{text.retry}</button><p><a href="https://wa.me/905327464373">{text.whatsapp}</a></p></main></SellerSiteFrame>;
+ if(!dashboard)return <SellerSiteFrame><main className="page-section seller-dashboard seller-state"><Link className="text-button" href="/"><ArrowLeft size={16}/>{text.back}</Link><h1>{text.title}</h1><p>{text.pending}</p><div className="button-group"><Link className="primary" href="/#account">{text.login}</Link><a className="outline" href="https://wa.me/905327464373">{text.whatsapp}</a></div></main></SellerSiteFrame>;
  const approved=dashboard.seller.status==='approved';
- return <main className="page-section seller-dashboard">
+ return <SellerSiteFrame><main className="page-section seller-dashboard">
   <div className="admin-title"><div><span className="eyebrow">GOOBY SANAL MARKET</span><h1>{text.title}</h1><p>{dashboard.seller.store_name}</p></div><div className="button-group"><label className="muted">Language <select value={language} onChange={e=>{const next=e.target.value as Locale;setLanguage(next);void setStore(s=>({...s,preferences:{...s.preferences,language:next}}));}}><option value="tr">Türkçe</option><option value="en">English</option><option value="ru">Русский</option></select></label><Link className="outline" href="/"><ArrowLeft size={16}/>{text.back}</Link></div></div>
   {!approved&&<section className="admin-panel"><h2>{text.pending}</h2><a href="https://wa.me/905327464373">{text.whatsapp}</a></section>}
   {approved&&!dashboard.seller.payout_enabled&&<section className="admin-panel"><p>{text.disabled}</p></section>}
@@ -181,5 +199,5 @@ export default function SellerDashboard(){
     {order.fulfilmentStatus==='shipped'&&<><p>{order.shippingCarrier} · {order.trackingCode}</p><button className="outline" onClick={()=>void updateOrder(order,'delivered')} disabled={busyOrder===order.orderId}>{text.delivered}</button></>}
    </article>):<p>{text.ordersEmpty}</p>}
   </section>
- </main>;
+ </main></SellerSiteFrame>;
 }
