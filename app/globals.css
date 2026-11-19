@@ -290,3 +290,11 @@ img,video,iframe{max-width:100%}
   .wholesale-announcement .shipping-notice{display:none}
   .wholesale-entry-hide-mobile{display:none!important}
 }
+
+
+/* Quantity selector and live total on product details. */
+.detail-quantity{display:flex;align-items:center;gap:14px;width:max-content;margin:14px 0 18px;padding:7px 10px;border:1px solid var(--line);border-radius:999px}
+.detail-quantity button{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--pale);color:var(--green)}
+.detail-quantity button:disabled{opacity:.35;cursor:not-allowed}
+.detail-quantity>span{min-width:18px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.detail-quantity small{color:var(--muted);font-size:11px}
