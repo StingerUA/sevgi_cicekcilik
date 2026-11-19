@@ -1,5 +1,6 @@
 'use client';
 import {useCallback,useEffect,useMemo,useState,FormEvent} from 'react';
+import type {ReactNode} from 'react;
 import LegalLinks from './LegalLinks';
 import {ArrowLeft,ArrowRight,Camera,Check,Clock,Package,Plus,RefreshCw,ShoppingBag,Truck} from 'lucide-react';
 import Link from 'next/link';
@@ -61,7 +62,7 @@ const copy:Record<Locale,Record<string,string>>={
   basePrice:'Цена продавца',customerPrice:'Цена покупателю'
  }
 };
-function SellerSiteFrame({children}:{children:React.ReactNode}){
+function SellerSiteFrame({children}:{children:ReactNode}){
  return <div className="seller-site-frame">
   <header className="seller-site-header"><div className="seller-site-header-inner">
    <a className="seller-site-brand" href="/" aria-label="Gooby ana sayfa"><img src="/assets/gooby-logo.png" alt="Gooby"/><span><b>GOOBY</b><small>SANAL MARKETİM</small></span></a>
