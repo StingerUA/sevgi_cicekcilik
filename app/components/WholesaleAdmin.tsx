@@ -18,7 +18,7 @@ export default function WholesaleAccounts(){
  const accounts=(store.wholesale?.accounts||[]).filter(a=>(filter==='all'||a.status===filter)&&(a.profile.companyName+' '+a.profile.contactName+' '+a.email).toLocaleLowerCase('tr-TR').includes(search.toLocaleLowerCase('tr-TR')));
  async function review(a:BusinessAccount,status:'approved'|'rejected'|'suspended'){
   if(!allowed||busy)return;
-  if(!window.confirm(a.profile.companyName+' '+tr('işletmesinin durumu «')+tr(businessStatus[status])+'» '+tr('olarak değiştirilsin mi?')))return;
+  if(!window.confirm(locale==='tr'?a.profile.companyName+' işletmesinin durumu «'+businessStatus[status]+'» olarak değiştirilsin mi?':locale==='en'?'Change the status of "'+a.profile.companyName+'" to '+tr(businessStatus[status])+'?':'Изменить статус компании «'+a.profile.companyName+'» на «'+tr(businessStatus[status])+'»?'))return;
   setBusy(a.userId);setError('');
   try{await live.command('wholesale.review',{userId:a.userId,status,revision:a.revision});await live.refresh();toast(tr('İşletme durumu güncellendi.'));}
   catch(e){setError((e as Error).message);}finally{setBusy('');}
