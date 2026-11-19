@@ -2,7 +2,7 @@ export type Locale='tr'|'en'|'ru';
 type CategoryCopy={name:string;short:string};
 const categories:Record<string,Record<Locale,CategoryCopy>>={
  all:{tr:{name:'Tüm ürünler',short:'Tümü'},en:{name:'All products',short:'All'},ru:{name:'Все товары',short:'Все'}},
- gida:{tr:{name:'Gıda & İçecek',short:'Gıda'},en:{name:'Food & Drinks',short:'Food'},ru:{name:'Продукты и напитки',short:'Продукты'}},
+ gida:{tr:{name:'Ürünler',short:'Ürünler'},en:{name:'Groceries',short:'Groceries'},ru:{name:'Продукты',short:'Продукты'}},
  peynir:{tr:{name:'Peynir & Süt',short:'Peynir & Süt'},en:{name:'Cheese & Dairy',short:'Dairy'},ru:{name:'Сыры и молочные продукты',short:'Молочные'}},
  zeytin:{tr:{name:'Zeytin & Zeytinyağı',short:'Zeytin'},en:{name:'Olives & Olive Oil',short:'Olives'},ru:{name:'Оливки и оливковое масло',short:'Оливки'}},
  bal:{tr:{name:'Bal & Reçel',short:'Bal & Reçel'},en:{name:'Honey & Jam',short:'Honey'},ru:{name:'Мёд и варенье',short:'Мёд'}},
