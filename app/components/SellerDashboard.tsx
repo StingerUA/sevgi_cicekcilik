@@ -93,7 +93,7 @@ export default function SellerDashboard(){
  const [descriptionEn,setDescriptionEn]=useState('');
  const [nameRu,setNameRu]=useState('');
  const [descriptionRu,setDescriptionRu]=useState('');
- const [category,setCategory]=useState('gida');
+ const [category,setCategory]=useState('peynir');
  const [origin,setOrigin]=useState('');
  const [unit,setUnit]=useState('1 adet');
  const [basePrice,setBasePrice]=useState('100');
@@ -176,7 +176,7 @@ export default function SellerDashboard(){
   {approved&&<section className="admin-panel">
    <div className="panel-heading"><h2>{text.add}</h2><Plus/></div>
    <form className="form-stack" onSubmit={submitProduct}>
-    <div className="form-grid"><label>{text.name}<input value={name} onChange={e=>setName(e.target.value)} required maxLength={100}/></label><label>{text.category}<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{categoryCopy(language,c.id,c).name}</option>)}</select></label></div>
+    <div className="form-grid"><label>{text.name}<input value={name} onChange={e=>setName(e.target.value)} required maxLength={100}/></label><label>{text.category}<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.filter(c=>c.id!=='all'&&!c.parentId).map(parent=><optgroup key={parent.id} label={categoryCopy(language,parent.id,parent).name}><option value={parent.id}>{categoryCopy(language,parent.id,parent).name} · Genel</option>{categories.filter(c=>c.parentId===parent.id).map(c=><option key={c.id} value={c.id}>{categoryCopy(language,c.id,c).name}</option>)}</optgroup>)}</select></label></div>
     <label>{text.description}<textarea rows={3} value={description} onChange={e=>setDescription(e.target.value)} maxLength={5000}/></label>
     <details><summary>{translate(language,'product.addOtherLanguage')}</summary><div className="form-stack"><p>{translate(language,'product.translationOptional')}</p><h4>English</h4><label>{translate(language,'product.nameEnglish')}<input value={nameEn} onChange={e=>setNameEn(e.target.value)}/></label><label>{translate(language,'product.descriptionEnglish')}<textarea value={descriptionEn} onChange={e=>setDescriptionEn(e.target.value)}/></label><h4>Русский</h4><label>{translate(language,'product.nameRussian')}<input value={nameRu} onChange={e=>setNameRu(e.target.value)}/></label><label>{translate(language,'product.descriptionRussian')}<textarea value={descriptionRu} onChange={e=>setDescriptionRu(e.target.value)}/></label></div></details>
     <div className="form-grid"><label>{text.origin}<input value={origin} onChange={e=>setOrigin(e.target.value)} maxLength={100}/></label><label>{text.unit}<input value={unit} onChange={e=>setUnit(e.target.value)} required maxLength={80}/></label></div>
