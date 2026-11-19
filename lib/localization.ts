@@ -864,6 +864,20 @@ const phrases:Record<string,Record<Exclude<Locale,'tr'>,string>>={
  'Gooby duyuruları':{en:"Gooby announcements",ru:"Объявления Gooby"},
  'Banner seçimi':{en:"Banner selection",ru:"Выбор баннера"},
  'Kullanım Koşulları':{en:"Terms of Use",ru:"Условия использования"},
+ 'satıcısını onaylamak istiyor musunuz?':{en:"Do you want to approve this seller?",ru:"Вы хотите одобрить этого продавца?"},
+ 'Satıcı durumu güncellendi.':{en:"Seller status updated.",ru:"Статус продавца обновлён."},
+ 'Satıcı durumu güncellenemedi.':{en:"Could not update seller status.",ru:"Не удалось обновить статус продавца."},
+ 'ürününü mağazada yayınlamak istiyor musunuz?':{en:"Do you want to publish this product in the store?",ru:"Вы хотите опубликовать этот товар в магазине?"},
+ 'Satıcı ürünü yayınlandı.':{en:"Seller product published.",ru:"Товар продавца опубликован."},
+ 'Satıcı ürünü gizlendi.':{en:"Seller product hidden.",ru:"Товар продавца скрыт."},
+ 'Ürün durumu güncellenemedi.':{en:"Could not update product status.",ru:"Не удалось обновить статус товара."},
+ 'Henüz satıcı hesabı yok.':{en:"No seller accounts yet.",ru:"Аккаунтов продавцов пока нет."},
+ 'işletmesinin durumu «':{en:"'s status «",ru:"статус компании «"},
+ '» olarak değiştirilsin mi?':{en:"» be changed?",ru:"» изменить?"},
+ 'Genel bakış':{en:"Overview",ru:"Обзор"},
+ 'E-posta kampanyaları':{en:"Email campaigns",ru:"Email-кампании"},
+ 'Bağlantılar':{en:"Connections",ru:"Подключения"},
+ 'Ürün':{en:"Product",ru:"Товар"},
 };
 
 export function translateText(locale:Locale,value:string):string{
