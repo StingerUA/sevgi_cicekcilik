@@ -54,6 +54,12 @@ const common:Record<string,Record<Locale,string>>={
  'checkout.demoFinished':{tr:'Demo ödeme tamamlandı. Gerçek para tahsil edilmedi.',en:'Demo payment completed. No real money was collected.',ru:'Демо-платёж завершён. Реальные деньги не списывались.'},
  'checkout.demoOrderLabel':{tr:'DEMO · gerçek tahsilat yok',en:'DEMO · no real charge',ru:'ДЕМО · без списания'} ,
  'catalog.all':{tr:'Tüm ürünler',en:'All products',ru:'Все товары'},
+ 'product.addOtherLanguage':{tr:'Başka bir dilde bilgi ekle',en:'Add information in another language',ru:'Добавить информацию на другом языке'},
+ 'product.translationOptional':{tr:'İsteğe bağlı. Yalnızca hazırladığınız diller için alanları doldurun.',en:'Optional. Fill in only the languages you have prepared.',ru:'Необязательно. Заполните только те языки, для которых готовы переводы.'},
+ 'product.nameEnglish':{tr:'Ürün adı (İngilizce)',en:'Product name (English)',ru:'Название товара (английский)'},
+ 'product.descriptionEnglish':{tr:'Açıklama (İngilizce)',en:'Description (English)',ru:'Описание (английский)'},
+ 'product.nameRussian':{tr:'Ürün adı (Rusça)',en:'Product name (Russian)',ru:'Название товара (русский)'},
+ 'product.descriptionRussian':{tr:'Açıklama (Rusça)',en:'Description (Russian)',ru:'Описание (русский)'},
  'catalog.food':{tr:'Gıda & İçecek',en:'Food & Drinks',ru:'Продукты и напитки'}
 };
 export function translate(locale:Locale,key:string){return common[key]?.[locale]??common[key]?.tr??key;}
