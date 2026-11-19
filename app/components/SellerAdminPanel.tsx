@@ -46,7 +46,7 @@ export default function SellerAdminPanel({products,onRefresh}:{products:Product[
  }
  async function setStatus(seller:Seller,status:'approved'|'rejected'|'suspended'|'pending'){
   if(busy)return;
-  if(status==='approved'&&!window.confirm(seller.store_name+' '+tr('satıcısını onaylamak istiyor musunuz?')))return;
+  if(status==='approved'&&!window.confirm(locale==='tr'?seller.store_name+' satıcısını onaylamak istiyor musunuz?':locale==='en'?'Approve seller "'+seller.store_name+'"?':'Одобрить продавца «'+seller.store_name+'»?'))return;
   setBusy(seller.user_id);setError('');
   try{await api('/api/admin/sellers',{action:'status',data:{userId:seller.user_id,status}});toast(tr('Satıcı durumu güncellendi.'));await load();}
   catch(e){setError(tr(e instanceof Error?e.message:'Satıcı durumu güncellenemedi.'));}
@@ -54,7 +54,7 @@ export default function SellerAdminPanel({products,onRefresh}:{products:Product[
  }
  async function reviewProduct(product:Product,published:boolean){
   if(busy)return;
-  if(published&&!window.confirm(product.name+' '+tr('ürününü mağazada yayınlamak istiyor musunuz?')))return;
+  if(published&&!window.confirm(locale==='tr'?product.name+' ürününü mağazada yayınlamak istiyor musunuz?':locale==='en'?'Publish "'+product.name+'" in the store?':'Опубликовать товар «'+product.name+'» в магазине?'))return;
   setBusy(product.id);setError('');
   try{
    await api('/api/admin/seller-products/'+encodeURIComponent(product.id),{published},'PATCH');
