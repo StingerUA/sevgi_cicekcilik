@@ -2,6 +2,7 @@
 import {useState} from 'react';
 import {Building2,Plus,Trash2,RefreshCw,Check} from 'lucide-react';
 import {useStore} from '../../lib/store';
+import {translateText} from '../../lib/localization';
 import {type Order,money} from '../../lib/catalog';
 import {type WholesaleRule,type BusinessAccount,businessStatus,businessTypes} from '../../lib/wholesale';
 import {Empty} from './UI';
@@ -12,14 +13,14 @@ export function WholesalePriceEditor({rule,onChange}:{rule:WholesaleRule|undefin
 }
 
 export default function WholesaleAccounts(){
- const {store,live,toast}=useStore();const [search,setSearch]=useState(''),[filter,setFilter]=useState('all');const [busy,setBusy]=useState(''),[error,setError]=useState('');
+ const {store,live,toast}=useStore();const locale=store.preferences.language||'tr';const tr=(s:string)=>translateText(locale,s);const [search,setSearch]=useState(''),[filter,setFilter]=useState('all');const [busy,setBusy]=useState(''),[error,setError]=useState('');
  const allowed=live&&['owner','manager'].includes(live.role||'');
  const accounts=(store.wholesale?.accounts||[]).filter(a=>(filter==='all'||a.status===filter)&&(a.profile.companyName+' '+a.profile.contactName+' '+a.email).toLocaleLowerCase('tr-TR').includes(search.toLocaleLowerCase('tr-TR')));
  async function review(a:BusinessAccount,status:'approved'|'rejected'|'suspended'){
   if(!allowed||busy)return;
-  if(!window.confirm(a.profile.companyName+' işletmesinin durumu «'+businessStatus[status]+'» olarak değiştirilsin mi?'))return;
+  if(!window.confirm(locale==='tr'?a.profile.companyName+' işletmesinin durumu «'+businessStatus[status]+'» olarak değiştirilsin mi?':locale==='en'?'Change the status of "'+a.profile.companyName+'" to '+tr(businessStatus[status])+'?':'Изменить статус компании «'+a.profile.companyName+'» на «'+tr(businessStatus[status])+'»?'))return;
   setBusy(a.userId);setError('');
-  try{await live.command('wholesale.review',{userId:a.userId,status,revision:a.revision});await live.refresh();toast('İşletme durumu güncellendi.');}
+  try{await live.command('wholesale.review',{userId:a.userId,status,revision:a.revision});await live.refresh();toast(tr('İşletme durumu güncellendi.'));}
   catch(e){setError((e as Error).message);}finally{setBusy('');}
  }
  if(!allowed)return <section className="admin-panel wholesale-panel"><p>İşletme başvurularını yalnızca mağaza sahibi ve yöneticiler inceleyebilir.</p></section>;

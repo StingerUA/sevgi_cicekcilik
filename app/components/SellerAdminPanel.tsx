@@ -3,6 +3,7 @@ import {useCallback,useEffect,useState,FormEvent} from 'react';
 import {Check,Clock,Package,RefreshCw,Store,UserCheck,UserX} from 'lucide-react';
 import {Product,money} from '../../lib/catalog';
 import {useStore} from '../../lib/store';
+import {translateText} from '../../lib/localization';
 
 type Seller={
  id:string;user_id:string;email:string;store_name:string;seller_type:'individual'|'company';
@@ -10,7 +11,7 @@ type Seller={
  payout_enabled:boolean;productCount:number;publishedProductCount:number;paidOrders:number;grossSales:number;
 };
 export default function SellerAdminPanel({products,onRefresh}:{products:Product[];onRefresh:()=>Promise<void>}){
- const {live,toast}=useStore();
+ const {store,live,toast}=useStore();const locale=store.preferences.language||'tr';const tr=(s:string)=>translateText(locale,s);
  const [sellers,setSellers]=useState<Seller[]>([]);
  const [loading,setLoading]=useState(true);
  const [busy,setBusy]=useState('');
@@ -45,21 +46,21 @@ export default function SellerAdminPanel({products,onRefresh}:{products:Product[
  }
  async function setStatus(seller:Seller,status:'approved'|'rejected'|'suspended'|'pending'){
   if(busy)return;
-  if(status==='approved'&&!window.confirm(seller.store_name+' satıcısını onaylamak istiyor musunuz?'))return;
+  if(status==='approved'&&!window.confirm(locale==='tr'?seller.store_name+' satıcısını onaylamak istiyor musunuz?':locale==='en'?'Approve seller "'+seller.store_name+'"?':'Одобрить продавца «'+seller.store_name+'»?'))return;
   setBusy(seller.user_id);setError('');
-  try{await api('/api/admin/sellers',{action:'status',data:{userId:seller.user_id,status}});toast('Satıcı durumu güncellendi.');await load();}
-  catch(e){setError(e instanceof Error?e.message:'Satıcı durumu güncellenemedi.');}
+  try{await api('/api/admin/sellers',{action:'status',data:{userId:seller.user_id,status}});toast(tr('Satıcı durumu güncellendi.'));await load();}
+  catch(e){setError(tr(e instanceof Error?e.message:'Satıcı durumu güncellenemedi.'));}
   finally{setBusy('');}
  }
  async function reviewProduct(product:Product,published:boolean){
   if(busy)return;
-  if(published&&!window.confirm(product.name+' ürününü mağazada yayınlamak istiyor musunuz?'))return;
+  if(published&&!window.confirm(locale==='tr'?product.name+' ürününü mağazada yayınlamak istiyor musunuz?':locale==='en'?'Publish "'+product.name+'" in the store?':'Опубликовать товар «'+product.name+'» в магазине?'))return;
   setBusy(product.id);setError('');
   try{
    await api('/api/admin/seller-products/'+encodeURIComponent(product.id),{published},'PATCH');
-   toast(published?'Satıcı ürünü yayınlandı.':'Satıcı ürünü gizlendi.');
+   toast(tr(published?'Satıcı ürünü yayınlandı.':'Satıcı ürünü gizlendi.'));
    await onRefresh();
-  }catch(e){setError(e instanceof Error?e.message:'Ürün durumu güncellenemedi.');}
+  }catch(e){setError(tr(e instanceof Error?e.message:'Ürün durumu güncellenemedi.'));}
   finally{setBusy('');}
  }
  return <div className="seller-admin">
