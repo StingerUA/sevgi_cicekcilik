@@ -1,6 +1,6 @@
 'use client';
 import {useCallback,useEffect,useMemo,useState,FormEvent} from 'react';
-import type {ReactNode} from 'react;
+import type {ReactNode} from 'react';
 import LegalLinks from './LegalLinks';
 import {ArrowLeft,ArrowRight,Camera,Check,Clock,Package,Plus,RefreshCw,ShoppingBag,Truck} from 'lucide-react';
 import Link from 'next/link';
