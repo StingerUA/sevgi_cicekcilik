@@ -298,3 +298,103 @@ img,video,iframe{max-width:100%}
 .detail-quantity button:disabled{opacity:.35;cursor:not-allowed}
 .detail-quantity>span{min-width:18px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
 .detail-quantity small{color:var(--muted);font-size:11px}
+
+/* Seller dashboard storefront shell */
+.seller-site-frame{min-height:100vh;display:flex;flex-direction:column;background:var(--bg)}
+.seller-site-header{background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 5px 24px #193b2006}
+.seller-site-header-inner{width:min(1180px,92%);margin:auto;min-height:82px;display:flex;align-items:center;gap:30px}
+.seller-site-brand{display:flex;align-items:center;gap:10px;min-width:175px}
+.seller-site-brand img{width:48px;height:48px;object-fit:contain}
+.seller-site-brand span{display:flex;flex-direction:column;gap:3px}
+.seller-site-brand b{font-size:21px;letter-spacing:-.8px;color:var(--text)}
+.seller-site-brand small{font-size:8px;letter-spacing:1.5px;color:var(--muted)}
+.seller-site-header nav{display:flex;align-items:center;gap:27px;margin-left:auto}
+.seller-site-header nav a{font-size:12px;color:var(--muted);font-weight:600;transition:color .18s}
+.seller-site-header nav a:hover{color:var(--green)}
+.seller-site-header-cta{display:inline-flex;align-items:center;gap:8px;padding:10px 15px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font-size:11px;font-weight:700}
+.seller-site-header-cta:hover{border-color:var(--green);background:var(--pale);color:var(--green)}
+.seller-site-frame>.seller-dashboard{width:min(1050px,92%);max-width:none;padding:38px 0 58px;flex:1}
+.seller-dashboard .admin-title{padding:26px 30px;border:1px solid #dce8d7;border-radius:18px;background:linear-gradient(125deg,var(--pale),var(--surface) 72%);box-shadow:0 8px 30px #153b1c08}
+.seller-dashboard .admin-title h1{font-size:clamp(27px,3vw,36px);letter-spacing:-1px}
+.seller-dashboard .admin-title .eyebrow{letter-spacing:1.8px}
+.seller-dashboard .admin-title .button-group{align-items:center;flex-wrap:wrap}
+.seller-dashboard .admin-title .button-group label{display:flex;align-items:center;gap:8px}
+.seller-dashboard .admin-title select{padding:9px 12px;border-radius:8px}
+.seller-dashboard .admin-panel{border-radius:16px;border:1px solid var(--line);box-shadow:0 8px 28px #193b2008;margin-bottom:22px;background:var(--surface)}
+.seller-dashboard .seller-stats{gap:14px;margin:0 0 24px}
+.seller-dashboard .seller-stats .admin-panel{margin:0;padding:22px 20px;position:relative;overflow:hidden;transition:transform .18s,border-color .18s,box-shadow .18s}
+.seller-dashboard .seller-stats .admin-panel:after{content:"";position:absolute;right:-28px;top:-28px;width:90px;height:90px;border-radius:50%;border:16px solid var(--pale);opacity:.55;pointer-events:none}
+.seller-dashboard .seller-stats .admin-panel:hover{transform:translateY(-2px);border-color:#b9d6bd;box-shadow:0 12px 32px #193b2010}
+.seller-dashboard .seller-stats small{font-size:10px;color:var(--muted);font-weight:700}
+.seller-dashboard .seller-stats h2{font-size:clamp(20px,2vw,26px);margin-top:11px;overflow-wrap:anywhere}
+.seller-dashboard .panel-heading{padding:24px 26px;border-bottom:1px solid var(--line)}
+.seller-dashboard .panel-heading>svg{color:var(--green);background:var(--pale);padding:9px;width:38px;height:38px;border-radius:11px}
+.seller-dashboard .admin-panel>p{padding:0 25px 22px}
+.seller-dashboard .table-scroll{padding-bottom:3px}
+.seller-dashboard th{background:var(--soft)}
+.seller-dashboard .form-stack{padding:25px;gap:17px}
+.seller-dashboard .form-stack label{font-size:12px;font-weight:600;display:flex;flex-direction:column;gap:8px}
+.seller-dashboard .form-stack input,.seller-dashboard .form-stack select,.seller-dashboard .form-stack textarea{border-radius:11px;padding:12px 14px}
+.seller-dashboard .form-stack details{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:14px}
+.seller-dashboard .form-stack details summary{font-size:12px;font-weight:700;cursor:pointer}
+.seller-dashboard .form-stack details .form-stack{padding:16px 0 0}
+.seller-dashboard .upload-grid>div{border:1px solid var(--line);box-shadow:0 5px 18px #142d160d}
+.seller-dashboard .order-card{margin:18px 22px;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
+.seller-dashboard .order-top{flex-wrap:wrap}
+.seller-dashboard .seller-order-address{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:14px;margin:15px 0}
+.seller-dashboard .seller-order-address p{font-size:12px;margin-top:8px}
+.seller-dashboard .order-items>div{padding:11px;background:var(--surface);border:1px solid var(--line);border-radius:10px;margin:7px 0}
+.seller-dashboard .order-items img{width:54px;height:54px;border-radius:9px}
+.seller-dashboard .form-grid{gap:14px}
+.seller-dashboard .primary,.seller-dashboard .outline{border-radius:10px}
+.seller-dashboard .seller-state{min-height:52vh}
+.seller-site-footer{background:var(--surface);border-top:1px solid var(--line);margin-top:auto}
+.seller-site-footer-inner{width:min(1180px,92%);margin:auto;padding:36px 0;display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:36px}
+.seller-site-footer-inner>div{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.seller-site-footer-brand img{width:48px;height:48px;object-fit:contain}
+.seller-site-footer-brand p{font-size:21px;line-height:1.3;color:var(--text);font-weight:700}
+.seller-site-footer-brand small{font-size:10px;color:var(--muted)}
+.seller-site-footer h4{font-size:12px;margin-bottom:5px}
+.seller-site-footer-inner a{font-size:11px;color:var(--muted)}
+.seller-site-footer-inner a:hover{color:var(--green)}
+.seller-site-footer-bottom{width:min(1180px,92%);margin:auto;padding:17px 0;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:18px;color:var(--muted);font-size:9px}
+.seller-site-footer-bottom .legal-links{display:flex;gap:14px;flex-wrap:wrap}
+.seller-site-footer-bottom .legal-links a{font-size:9px}
+@media(max-width:760px){
+ .seller-site-header-inner{width:92%;min-height:68px;gap:12px}
+ .seller-site-brand{min-width:0;gap:7px}
+ .seller-site-brand img{width:40px;height:40px}
+ .seller-site-brand b{font-size:18px}
+ .seller-site-brand small{font-size:7px;letter-spacing:1px}
+ .seller-site-header nav{gap:13px}
+ .seller-site-header nav a{font-size:9px;white-space:nowrap}
+ .seller-site-header-cta{font-size:9px;padding:8px 9px;white-space:nowrap}
+ .seller-site-header-cta svg{width:13px}
+ .seller-site-frame>.seller-dashboard{padding:24px 0 38px}
+ .seller-dashboard .admin-title{padding:19px;border-radius:14px;align-items:flex-start}
+ .seller-dashboard .admin-title h1{font-size:27px}
+ .seller-dashboard .admin-title .button-group{width:100%;justify-content:space-between}
+ .seller-dashboard .admin-title .button-group label{font-size:10px}
+ .seller-dashboard .admin-title select{font-size:12px;max-width:135px}
+ .seller-dashboard .seller-stats{gap:10px;margin-bottom:18px}
+ .seller-dashboard .seller-stats .admin-panel{padding:16px 13px;border-radius:12px}
+ .seller-dashboard .seller-stats small{font-size:9px;line-height:1.45}
+ .seller-dashboard .seller-stats h2{font-size:20px}
+ .seller-dashboard .admin-panel{border-radius:13px;margin-bottom:17px}
+ .seller-dashboard .panel-heading{padding:17px}
+ .seller-dashboard .form-stack{padding:17px;gap:14px}
+ .seller-dashboard .form-stack label{font-size:11px}
+ .seller-dashboard .order-card{margin:12px;padding:15px}
+ .seller-dashboard .seller-order-address{padding:12px}
+ .seller-dashboard .order-items>div{gap:9px}
+ .seller-dashboard .order-items img{width:43px;height:43px}
+ .seller-site-footer-inner{grid-template-columns:1fr 1fr;gap:25px 18px;padding:26px 0}
+ .seller-site-footer-brand{grid-column:1/-1}
+ .seller-site-footer-brand p{font-size:19px}
+ .seller-site-footer-inner h4{font-size:11px}
+ .seller-site-footer-inner a{font-size:10px}
+ .seller-site-footer-bottom{flex-wrap:wrap;gap:9px;padding:15px 0;font-size:8px}
+ .seller-site-footer-bottom .legal-links{gap:8px}
+ .seller-site-footer-bottom .legal-links a{font-size:8px}
+}
+@media(max-width:390px){.seller-site-header nav{gap:9px}.seller-site-header nav a{font-size:8px}.seller-site-header-cta{padding:7px}.seller-site-brand small{letter-spacing:.6px}}
