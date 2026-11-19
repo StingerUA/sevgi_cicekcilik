@@ -1,6 +1,6 @@
 'use client';
 import {useState,useMemo,useEffect,useCallback,FormEvent} from 'react';
-import {Search,ShoppingBag,Heart,UserRound,MapPin,ChevronDown,ChevronRight,ArrowRight,Plus,Minus,Leaf,Truck,ShieldCheck,Headphones,House,Gift,Grid2X2,X,Check,Package,Mail,Settings,LogOut,MessageSquare,Trash2,Moon,Sun,ArrowLeft,SlidersHorizontal,LocateFixed,CheckCircle2,Bike,Clock,ShoppingBasket,ShoppingBasket,Sofa,CookingPot,Smartphone,Refrigerator,Sparkles,Shirt,Baby,Dumbbell,PawPrint,BookOpen,Wrench,CarFront} from 'lucide-react';
+import {Search,ShoppingBag,Heart,UserRound,MapPin,ChevronDown,ChevronRight,ArrowRight,Plus,Minus,Leaf,Truck,ShieldCheck,Headphones,House,Gift,Grid2X2,X,Check,Package,Mail,Settings,LogOut,MessageSquare,Trash2,Moon,Sun,ArrowLeft,SlidersHorizontal,LocateFixed,CheckCircle2,Bike,Clock,ShoppingBasket,Sofa,CookingPot,Smartphone,Refrigerator,Sparkles,Shirt,Baby,Dumbbell,PawPrint,BookOpen,Wrench,CarFront} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
 import {Address,Product,Variant,categories,money,cartLines,totals,checkoutError,placeTestOrder,couponError,addCartItem,adjustCartQuantity} from '../../lib/catalog';
 import {useStore} from '../../lib/store';
