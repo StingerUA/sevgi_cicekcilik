@@ -53,6 +53,8 @@ const common:Record<string,Record<Locale,string>>={
  'checkout.demoAcknowledgement':{tr:'Bunun demo ödeme olduğunu ve gerçek para tahsil edilmeyeceğini anlıyorum.',en:'I understand this is a demo payment and no real money will be collected.',ru:'Я понимаю, что это демо-платёж и реальные деньги списываться не будут.'},
  'checkout.demoFinished':{tr:'Demo ödeme tamamlandı. Gerçek para tahsil edilmedi.',en:'Demo payment completed. No real money was collected.',ru:'Демо-платёж завершён. Реальные деньги не списывались.'},
  'checkout.demoOrderLabel':{tr:'DEMO · gerçek tahsilat yok',en:'DEMO · no real charge',ru:'ДЕМО · без списания'} ,
+ 'footer.wholesale':{tr:'Toptan alışveriş',en:'Wholesale shopping',ru:'Оптовые покупки'},
+ 'footer.seller':{tr:'Satıcı paneli',en:'Seller dashboard',ru:'Кабинет продавца'},
  'catalog.all':{tr:'Tüm ürünler',en:'All products',ru:'Все товары'},
  'product.addOtherLanguage':{tr:'Başka bir dilde bilgi ekle',en:'Add information in another language',ru:'Добавить информацию на другом языке'},
  'product.translationOptional':{tr:'İsteğe bağlı. Yalnızca hazırladığınız diller için alanları doldurun.',en:'Optional. Fill in only the languages you have prepared.',ru:'Необязательно. Заполните только те языки, для которых готовы переводы.'},
