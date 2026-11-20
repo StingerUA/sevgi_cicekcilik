@@ -435,3 +435,55 @@ img,video,iframe{max-width:100%}
 }
 @media(min-width:761px) and (max-width:1100px){.subcategory-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.subcategory-card-visual{max-width:105px}}
 @media(max-width:380px){.mobile-category-overlay{padding-left:13px;padding-right:13px}.mobile-subcategory-grid{gap:9px}}
+
+
+/* Micro-interactions: subtle motion across cards, controls, and buttons. */
+@keyframes gooby-card-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes gooby-soft-pop{0%{transform:scale(.94)}65%{transform:scale(1.04)}100%{transform:scale(1)}}
+@keyframes gooby-button-shine{0%{transform:translateX(-130%) skewX(-18deg)}100%{transform:translateX(230%) skewX(-18deg)}}
+.product-card,.campaign-card,.account-tile,.order-card,.news-card,.category-card,.subcategory-card,.welcome-promo,.seller-dashboard .admin-panel{
+  transition:transform .24s cubic-bezier(.2,.7,.25,1),box-shadow .24s,border-color .24s,background-color .24s;
+}
+.product-card,.campaign-card,.account-tile,.news-card{animation:gooby-card-enter .42s both}
+.product-card:nth-child(2),.campaign-card:nth-child(2){animation-delay:45ms}
+.product-card:nth-child(3),.campaign-card:nth-child(3){animation-delay:90ms}
+.product-card:nth-child(4),.campaign-card:nth-child(4){animation-delay:135ms}
+.product-card:nth-child(5){animation-delay:180ms}
+.product-card:nth-child(6){animation-delay:225ms}
+.product-card:nth-child(7){animation-delay:270ms}
+.product-card:nth-child(8){animation-delay:315ms}
+.category-card>span{transition:transform .28s cubic-bezier(.2,.7,.25,1),box-shadow .28s}
+.category-card:hover>span{transform:translateY(-5px) scale(1.045);box-shadow:0 9px 20px #183c2212}
+.category-card:active>span,.subcategory-card:active{transform:scale(.97)}
+.product-card:hover{transform:translateY(-5px);box-shadow:0 16px 38px #183c2215}
+.product-card:active{transform:translateY(-1px) scale(.995)}
+.product-image-btn img{transition:transform .5s cubic-bezier(.2,.7,.25,1),filter .35s}
+.product-card:hover .product-image-btn img{transform:scale(1.055);filter:saturate(1.04)}
+.favorite-btn{transition:transform .2s,background .2s,color .2s,box-shadow .2s}
+.favorite-btn:hover{transform:scale(1.09);box-shadow:0 5px 14px #183c2215}
+.favorite-btn:active{transform:scale(.88)}
+.favorite-btn.active svg{animation:gooby-soft-pop .24s ease-out}
+.add-btn,.quantity button,.detail-quantity button,.cart-trigger,.header-icon,.account-trigger,.address-trigger,.desktop-nav button,.text-button,.outline,.primary,.danger-button,.icon-btn,.tabs button,.subcategory-open,.subcategory-back,.gooby-banner-cta{
+  transition:transform .18s ease,background-color .2s,color .2s,border-color .2s,box-shadow .2s,opacity .2s;
+}
+.add-btn:hover:not(:disabled){transform:translateY(-2px) scale(1.04);box-shadow:0 6px 15px #087d401a}
+.add-btn:active:not(:disabled),.primary:active:not(:disabled),.outline:active,.cart-trigger:active,.gooby-banner-cta:active{transform:scale(.97)}
+.primary{position:relative;overflow:hidden}
+.primary:hover:not(:disabled){box-shadow:0 7px 18px #087d4026}
+.primary:hover:not(:disabled)::after{content:"";position:absolute;inset:0 auto 0 0;width:38%;background:linear-gradient(90deg,transparent,#ffffff35,transparent);animation:gooby-button-shine .65s ease-out}
+.outline:hover{transform:translateY(-1px)}
+.icon-btn:hover,.header-icon:hover{transform:translateY(-1px) scale(1.04)}
+.account-tile:hover{transform:translateY(-3px);box-shadow:0 10px 26px #183c2210}
+.campaign-card:hover{transform:translateY(-4px);box-shadow:0 14px 34px #183c2212;border-color:#b9d2b2}
+.campaign-art:after{transition:transform .5s ease,opacity .35s}
+.campaign-card:hover .campaign-art:after{transform:scale(1.15);opacity:.7}
+.welcome-promo:hover{box-shadow:0 14px 32px #183c2210}
+.subcategory-card:hover{transform:translateY(-3px)}
+.subcategory-card-visual>img{transition:transform .35s ease}
+.subcategory-card:hover .subcategory-card-visual>img{transform:scale(1.04)}
+.gooby-banner-cta:hover{transform:translateY(-2px);box-shadow:0 8px 20px #0002}
+.gooby-banner-cta svg{transition:transform .2s}
+.gooby-banner-cta:hover svg{transform:translate(2px,-2px)}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
+}
