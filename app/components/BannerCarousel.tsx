@@ -42,7 +42,7 @@ export default function BannerCarousel(){
   if(Math.abs(dx)>threshold||Math.abs(g.velocity)>.45)finishSlide(dx<0?-1:1);
   else setDragX(0);
  };
- const onPointerCancel=()=>{gesture.current=null;setDragX(0);setSettle(0);};
+ const onPointerCancel=()=>{if(!gesture.current)return;gesture.current=null;setDragX(0);setSettle(0);};
  const onTransitionEnd=(e:React.TransitionEvent<HTMLDivElement>)=>{
   if(e.target!==e.currentTarget||settle===0||finishing.current===false)return;
   setIndex(i=>(i+settle+items.length)%items.length);setSettle(0);setDragX(0);finishing.current=false;
@@ -55,7 +55,7 @@ export default function BannerCarousel(){
  const translate=width?trackOffset*width/100+dragX:trackOffset+dragX;
  return <section className="gooby-banner-carousel" aria-label="Gooby duyuruları">
   <div className="gooby-banner-viewport" ref={viewport} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onLostPointerCapture={onPointerCancel}>
-   <div className="gooby-banner-track" style={{transform:`translate3d(${translate}px,0,0)`,transition:gesture.current?.dragging?'none':settle!==0?'transform 420ms cubic-bezier(.22,.72,.18,1)':'none'}} onTransitionEnd={onTransitionEnd}>
+   <div className="gooby-banner-track" style={{transform:`translate3d(${translate},0,0)`,transition:gesture.current?.dragging?'none':settle!==0?'transform 420ms cubic-bezier(.22,.72,.18,1)':'none'}} onTransitionEnd={onTransitionEnd}>
     {visible.map((item,slot)=><div className="gooby-banner-slide" key={slot+':'+item.id}>
      {item.kind==='video'&&item.media_url?<video className="gooby-banner-media" src={item.media_url} autoPlay muted loop playsInline controls={false}/>:item.kind==='image'&&item.media_url?<img className="gooby-banner-media" src={item.media_url} alt={item.title||'Gooby duyurusu'} draggable={false}/>:<div className="gooby-banner-announcement"><span>GOOBY’DEN HABERLER</span><h2>{item.title}</h2><p>{item.body}</p></div>}
      {(item.title||item.body)&&item.kind!=='announcement'&&<div className="gooby-banner-copy">{item.title&&<h2>{item.title}</h2>}{item.body&&<p>{item.body}</p>}</div>}
