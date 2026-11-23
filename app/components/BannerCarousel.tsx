@@ -45,7 +45,7 @@ export default function BannerCarousel(){
  const onPointerCancel=()=>{if(!gesture.current)return;gesture.current=null;setDragX(0);setSettle(0);};
  const onTransitionEnd=(e:React.TransitionEvent<HTMLDivElement>)=>{
   if(e.target!==e.currentTarget||settle===0||finishing.current===false)return;
-  setIndex(i=>(i+settle+items.length)%items.length);setSettle(0);setDragX(0);finishing.current=false;
+  setIndex(i=>(i-settle+items.length)%items.length);setSettle(0);setDragX(0);finishing.current=false;
  };
  if(!items.length)return <section className="gooby-banner-carousel gooby-banner-loading" aria-label="Gooby duyuruları" aria-busy="true"><div className="gooby-banner-loading-shimmer"/></section>;
  const wrap=(i:number)=>items[(i+items.length)%items.length];
