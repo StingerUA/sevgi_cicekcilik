@@ -505,3 +505,24 @@ img,video,iframe{max-width:100%}
 
 /* Preserve the full transparent artwork canvas for uploaded food subcategory icons. */
 .subcategory-card-visual>img.category-upload-image{object-fit:contain;padding:8px}
+
+
+/* Uploaded category artwork has transparent backgrounds: never place a color tile behind it. */
+.category-image-wrap,
+.category-card>span,
+.subcategory-card-visual{
+  background:transparent!important;
+}
+
+/* Keep mobile subcategory tiles transparent as well; retain only a subtle active outline. */
+.mobile-subcategory-grid .subcategory-card,
+.mobile-subcategory-grid .subcategory-card:hover,
+.mobile-subcategory-grid .subcategory-card.active{
+  background:transparent!important;
+}
+.mobile-subcategory-grid .subcategory-card{
+  border-color:transparent;
+}
+.mobile-subcategory-grid .subcategory-card.active{
+  border-color:#9fbea1;
+}
