@@ -50,9 +50,8 @@ export default function BannerCarousel(){
  if(!items.length)return <section className="gooby-banner-carousel gooby-banner-loading" aria-label="Gooby duyuruları" aria-busy="true"><div className="gooby-banner-loading-shimmer"/></section>;
  const wrap=(i:number)=>items[(i+items.length)%items.length];
  const visible=[wrap(index-1),items[index],wrap(index+1)];
- const width=viewport.current?.clientWidth||0;
- const trackOffset=settle===-1?-200:settle===1?0:-100;
- const translate=width?trackOffset*width/100+dragX:trackOffset+dragX;
+ const trackOffset=settle===-1?-66.666667:settle===1?0:-33.333333;
+ const translate=`calc(${trackOffset}% + ${dragX}px)`;
  return <section className="gooby-banner-carousel" aria-label="Gooby duyuruları">
   <div className="gooby-banner-viewport" ref={viewport} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onLostPointerCapture={onPointerCancel}>
    <div className="gooby-banner-track" style={{transform:`translate3d(${translate},0,0)`,transition:gesture.current?.dragging?'none':settle!==0?'transform 420ms cubic-bezier(.22,.72,.18,1)':'none'}} onTransitionEnd={onTransitionEnd}>
