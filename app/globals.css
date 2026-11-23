@@ -497,3 +497,11 @@ img,video,iframe{max-width:100%}
 .category-upload-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:8px;mix-blend-mode:multiply;transition:transform .28s ease}
 .category-card:hover .category-upload-image,.subcategory-card:hover .category-upload-image{transform:scale(1.06)}
 .gooby-banner-viewport{touch-action:pan-y;user-select:none}
+
+
+/* Category PNGs replace Lucide fallback icons. Keep fallback hidden until an image fails. */
+.category-card>span .category-icon-fallback,
+.subcategory-card-visual .category-icon-fallback{display:none}
+
+/* Preserve the full transparent artwork canvas for uploaded food subcategory icons. */
+.subcategory-card-visual>img.category-upload-image{object-fit:contain;padding:8px}
