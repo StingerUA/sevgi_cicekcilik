@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {ArrowUpRight,ChevronLeft,ChevronRight} from 'lucide-react';
+import {ArrowUpRight} from 'lucide-react';
 type Banner={id:string;kind:'announcement'|'image'|'video';title:string;body:string;media_url?:string|null;button_text?:string;button_url?:string};
 export default function BannerCarousel(){
  const [items,setItems]=useState<Banner[]>([]),[index,setIndex]=useState(0),[touchStart,setTouchStart]=useState<number|null>(null);
