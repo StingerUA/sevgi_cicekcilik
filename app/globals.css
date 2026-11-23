@@ -528,20 +528,20 @@ img,video,iframe{max-width:100%}
 }
 
 /* Stable banner slot before API data and media arrive: no layout shift. */
-.gooby-banner-carousel.gooby-banner-loading,
 .gooby-banner-carousel{
   display:block!important;
   width:100%;
   height:auto!important;
   min-height:0!important;
   max-height:none!important;
-  aspect-ratio:16/9;
-  overflow:hidden!important;
+  overflow:visible!important;
   border-radius:16px;
-  background:#f4f4f0;
+  background:transparent;
 }
+.gooby-banner-viewport{aspect-ratio:16/9;height:auto!important}
+.gooby-banner-loading{padding-bottom:26px}
 .gooby-banner-loading-shimmer{
-  position:absolute;inset:0;
+  position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;
   background:linear-gradient(105deg,#f4f4f0 25%,#e9ece8 40%,#f4f4f0 55%);
   background-size:220% 100%;
   animation:gooby-banner-skeleton 1.35s ease-in-out infinite;
@@ -564,7 +564,7 @@ img,video,iframe{max-width:100%}
   object-fit:contain!important;object-position:center;background:transparent;
 }
 .gooby-banner-slide>.gooby-banner-announcement{height:100%;min-height:0}
-.gooby-banner-carousel>.gooby-banner-dots{padding-top:12px}
+.gooby-banner-carousel>.gooby-banner-dots{padding-top:12px;min-height:26px;box-sizing:border-box}
 @media(max-width:650px){
  .gooby-banner-carousel,.gooby-banner-carousel.gooby-banner-loading{aspect-ratio:16/9;border-radius:11px;margin:14px 0 22px}
  .gooby-banner-slide>.gooby-banner-media{position:absolute!important;height:100%!important}
