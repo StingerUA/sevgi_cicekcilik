@@ -15,7 +15,8 @@ export async function verifyDeployment(origin,{fetcher=fetch,expectedFreeOver,re
  const [health,config,catalog]=await Promise.all(['/api/health','/api/config','/api/catalog'].map(p=>read(p,'json')));
  check('Database health',health.data.status==='ok'&&health.data.database==='connected');
  check('Application configured',config.data.configured===true);
- check('Demo payments remain disabled',config.data.paymentProvider==='disabled'&&config.data.paymentMode==='disabled'&&config.data.paymentsReady===false&&config.data.salesEnabled===false);
+ if(requirePayments||requireLive)check('Card payment provider is configured',!!config.data.paymentProvider&&config.data.paymentProvider!=='disabled');
+ else check('Demo payments remain disabled',config.data.paymentProvider==='disabled'&&config.data.paymentMode==='disabled'&&config.data.paymentsReady===false&&config.data.salesEnabled===false);
  check('Payment mode recognised',['disabled','sandbox','live'].includes(config.data.paymentMode));
  check('Public configuration excludes server credentials',!Object.keys(config.data).some(k=>/service.?role|merchant.?key|merchant.?salt|secret/i.test(k)));
  check('Customer and payment data excluded from public catalog',!catalog.data.user&&!catalog.data.customer&&!(catalog.data.orders?.length)&&!(catalog.data.tickets?.length));
