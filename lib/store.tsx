@@ -2,7 +2,7 @@
 import {createContext,useContext,useEffect,useState,useCallback,useRef,ReactNode} from 'react';
 import {initialStore,Store} from './catalog';
 import type {LiveContext} from '../standalone/live-store';
-const STORE_KEY='gooby-preview-v1';
+const STORE_KEY='sevgi-preview-v1';
 function openDB():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const request=indexedDB.open(STORE_KEY,1);request.onupgradeneeded=()=>request.result.createObjectStore('state');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
 async function readDB():Promise<Store|undefined>{const db=await openDB();return new Promise((resolve,reject)=>{const request=db.transaction('state').objectStore('state').get('store');request.onsuccess=()=>{db.close();resolve(request.result);};request.onerror=()=>{db.close();reject(request.error);};});}
 async function saveDB(value:Store){const db=await openDB();return new Promise<void>((resolve,reject)=>{const tx=db.transaction('state','readwrite');tx.objectStore('state').put(value,'store');tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});}
