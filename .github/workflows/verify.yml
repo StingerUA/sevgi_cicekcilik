@@ -1,4 +1,4 @@
-name: Verify Gooby
+name: Verify Sevgi Çiçekçilik
 on:
   push:
   pull_request:
