@@ -83,7 +83,9 @@ test('Sevgi Çiçekçilik email templates are Turkish, escape product names and 
  const paid=mailer.renderOrderEmail({id:'test',kind:'payment_confirmed',recipient:'buyer@example.com',payload},'https://gooby.example');
  assert.match(paid.text_body,/Ödemeniz doğrulandı/);
  assert.equal(mailer.transactionalMailEnabled({}),false);
- assert.equal(mailer.transactionalMailEnabled({EMAIL_NOTIFICATIONS_ENABLED:'true',MAIL_FROM:'sender@example.com'}),false);\n assert.equal(mailer.mailTestReady({SMTP2GO_API_KEY:'test',MAIL_FROM:'gooby@albaspace.com.tr'}),false);\n assert.equal(mailer.mailTestReady({SMTP2GO_API_KEY:'test',MAIL_FROM:'test@example.test'}),true);
+ assert.equal(mailer.transactionalMailEnabled({EMAIL_NOTIFICATIONS_ENABLED:'true',MAIL_FROM:'sender@example.com'}),false);
+ assert.equal(mailer.mailTestReady({SMTP2GO_API_KEY:'test',MAIL_FROM:'gooby@albaspace.com.tr'}),false);
+ assert.equal(mailer.mailTestReady({SMTP2GO_API_KEY:'test',MAIL_FROM:'test@example.test'}),true);
 });
 
 test('owner test email sends one message while automated emails remain disabled',async()=>{
