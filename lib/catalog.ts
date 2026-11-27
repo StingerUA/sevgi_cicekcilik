@@ -33,6 +33,20 @@ export const categories: Category[] = [
  {id:'ozel-tasarimlar',name:'Özel tasarımlar',short:'Özel tasarımlar',image:'',color:'#f4edf1'},
 ];
 export const initialProducts: Product[] = [];
+export const initialStore:Store={
+ version:1,
+ products:initialProducts,
+ cart:[],
+ favorites:[],
+ addresses:[],
+ selectedAddress:'',
+ orders:[],
+ campaigns:[],
+ profile:{name:'',email:'',phone:'',preview:false},
+ preferences:{email:false,push:false,sms:false,theme:'light',language:'tr'},
+ delivery:{fee:0,freeOver:Number.MAX_SAFE_INTEGER,minimum:0,districts:[]},
+ tickets:[]
+};
 export const money=(value:number)=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:2}).format(value/100);
 export const statuses:OrderStatus[]=['Alındı','Hazırlanıyor','Yola çıktı','Teslim edildi','İptal edildi'];
 export function cartLines(store:Store) {return store.cart.flatMap(item=>{const product=store.products.find(p=>p.id===item.productId);const variant=product?.variants.find(v=>v.id===item.variantId);return product&&variant?[{...item,product,variant}]:[];});}
