@@ -30,26 +30,12 @@ test('wholesale API accepts only cart quantities; client cannot supply prices, d
  assert.equal(commands['wholesale.apply'].safeParse({profile,revision:0,status:'approved'}).success,false);
  assert.equal(commands['wholesale.apply'].safeParse({profile:{...profile,status:'approved'},revision:0}).success,false);
 });
-test('wholesale endpoint verifies identity and delegates pricing to the database without a card charge',async()=>{
- const originalFetch=globalThis.fetch,originalCaches=globalThis.caches,calls=[];
- const env={SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'public-test',SUPABASE_SERVICE_ROLE_KEY:'service-test',APP_ORIGIN:'https://gooby.example',PAYMENT_MODE:'disabled',SALES_ENABLED:'false'};
+test('wholesale checkout API stays hidden for the local flower shop',async()=>{
+ const originalFetch=globalThis.fetch;
  try{
-  globalThis.caches={default:{delete:async()=>true}};
-  globalThis.fetch=async(url,options)=>{
-   calls.push(String(url));
-   if(String(url).endsWith('/auth/v1/user'))return Response.json({id:user,email:'test@example.com',email_confirmed_at:'2026-10-24T00:00:00Z',user_metadata:{role:'owner'}});
-   assert.ok(String(url).endsWith('/rpc/gooby_wholesale_reserve'));
-   const body=JSON.parse(options.body);assert.equal(body.p_user,user);assert.equal(body.p_key,input.key);assert.deepEqual(body.p_data,{cart:input.cart,addressId:input.addressId,note:'',expectedTotal:850000});
-   return Response.json({created:true,order:{id:input.key,paymentStatus:'awaiting_transfer'}});
-  };
-  const request=(body=input,headers={})=>new Request('https://gooby.example/api/wholesale/checkout',{method:'POST',headers:{Origin:env.APP_ORIGIN,Authorization:'Bearer verified-test','Content-Type':'application/json',...headers},body:JSON.stringify(body)});
-  const ctx={waitUntil(p){p.catch(()=>{});}};
-  const success=await worker.fetch(request(),env,ctx);assert.equal(success.status,200);assert.deepEqual(await success.json(),{orderId:input.key,paymentStatus:'awaiting_transfer'});assert.equal(success.headers.get('Cache-Control'),'no-store');
-  assert.equal(calls.length,2);
-  assert.equal((await worker.fetch(request(input,{Authorization:''}),env,ctx)).status,401);
-  assert.equal((await worker.fetch(request(input,{Origin:'https://evil.example'}),env,ctx)).status,403);
-  assert.equal((await worker.fetch(request({...input,price:1}),env,ctx)).status,400);
-  globalThis.fetch=async()=>Response.json({id:user,email:'test@example.com'});
-  assert.equal((await worker.fetch(request(),env,ctx)).status,403);
- }finally{globalThis.fetch=originalFetch;globalThis.caches=originalCaches;}
+  globalThis.fetch=()=>{throw new Error('retired wholesale endpoint must not reach the database');};
+  const env={APP_ORIGIN:'https://gooby.example',SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'public-test',SUPABASE_SERVICE_ROLE_KEY:'service-test'};
+  const response=await worker.fetch(new Request('https://gooby.example/api/wholesale/checkout',{method:'POST',headers:{Origin:env.APP_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify(input)}),env,{waitUntil(){}});
+  assert.equal(response.status,404);
+ }finally{globalThis.fetch=originalFetch;}
 });
