@@ -71,7 +71,7 @@ test('uses apikey only with modern Supabase server keys',async()=>{
  }finally{globalThis.fetch=oldFetch;}
 });
 
-test('Gooby email templates are Turkish, escape product names and never claim payment before settlement',async()=>{
+test('Sevgi Çiçekçilik email templates are Turkish, escape product names and never claim payment before settlement',async()=>{
  const base=process.env.GOOBY_TEST_BUNDLE_DIR;
  assert.ok(base);
  const mailer=await import(pathToFileURL(join(base,'mailer.mjs')));
@@ -83,14 +83,14 @@ test('Gooby email templates are Turkish, escape product names and never claim pa
  const paid=mailer.renderOrderEmail({id:'test',kind:'payment_confirmed',recipient:'buyer@example.com',payload},'https://gooby.example');
  assert.match(paid.text_body,/Ödemeniz doğrulandı/);
  assert.equal(mailer.transactionalMailEnabled({}),false);
- assert.equal(mailer.transactionalMailEnabled({EMAIL_NOTIFICATIONS_ENABLED:'true',MAIL_FROM:'sender@example.com'}),false);
+ assert.equal(mailer.transactionalMailEnabled({EMAIL_NOTIFICATIONS_ENABLED:'true',MAIL_FROM:'sender@example.com'}),false);\n assert.equal(mailer.mailTestReady({SMTP2GO_API_KEY:'test',MAIL_FROM:'gooby@albaspace.com.tr'}),false);\n assert.equal(mailer.mailTestReady({SMTP2GO_API_KEY:'test',MAIL_FROM:'test@example.test'}),true);
 });
 
 test('owner test email sends one message while automated emails remain disabled',async()=>{
  const base=process.env.GOOBY_TEST_BUNDLE_DIR;
  assert.ok(base);
  const worker=(await import(pathToFileURL(join(base,'index.mjs')))).default;
- const env={SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'public-test',SUPABASE_SERVICE_ROLE_KEY:'service-test',APP_ORIGIN:'https://gooby.example',MAIL_FROM:'gooby@albaspace.com.tr',SMTP2GO_API_KEY:'test-smtp-key',EMAIL_NOTIFICATIONS_ENABLED:'false'};
+ const env={SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'public-test',SUPABASE_SERVICE_ROLE_KEY:'service-test',APP_ORIGIN:'https://gooby.example',MAIL_FROM:'test@example.test',SMTP2GO_API_KEY:'test-smtp-key',EMAIL_NOTIFICATIONS_ENABLED:'false'};
  const original=globalThis.fetch, calls=[];
  try{
   globalThis.fetch=async(url,options)=>{
@@ -100,7 +100,7 @@ test('owner test email sends one message while automated emails remain disabled'
    if(address.endsWith('/rest/v1/rpc/gooby_email_test_authorize'))return Response.json(null);
    if(address==='https://api.smtp2go.com/v3/email/send'){
     const msg=JSON.parse(options.body);
-    assert.equal(msg.sender,'Gooby <gooby@albaspace.com.tr>');
+    assert.equal(msg.sender,'Sevgi Çiçekçilik <test@example.test>');
     assert.deepEqual(msg.to,['owner@example.com']);
     assert.match(msg.subject,/Test/);
     return Response.json({data:{succeeded:1,failed:0,email_id:'test-id'}});
@@ -117,7 +117,7 @@ test('owner test email sends one message while automated emails remain disabled'
 test('public and cross-origin users cannot send test email',async()=>{
  const base=process.env.GOOBY_TEST_BUNDLE_DIR;
  const worker=(await import(pathToFileURL(join(base,'index.mjs')))).default;
- const env={APP_ORIGIN:'https://gooby.example',SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'public-test',SUPABASE_SERVICE_ROLE_KEY:'service-test',MAIL_FROM:'gooby@albaspace.com.tr',SMTP2GO_API_KEY:'test-key'};
+ const env={APP_ORIGIN:'https://gooby.example',SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'public-test',SUPABASE_SERVICE_ROLE_KEY:'service-test',MAIL_FROM:'test@example.test',SMTP2GO_API_KEY:'test-key'};
  const req=(origin,authorization)=>new Request('https://gooby.example/api/email/test',{method:'POST',headers:{Origin:origin,...(authorization?{Authorization:authorization}:{})}});
  assert.equal((await worker.fetch(req('https://attacker.example','Bearer valid'),env,{})).status,403);
  assert.equal((await worker.fetch(req('https://gooby.example'),env,{})).status,401);
@@ -137,12 +137,12 @@ test('DEMO mail templates visibly disclose that no order or payment exists',asyn
  assert.doesNotMatch(sample.html_body,/<script>/);
  assert.match(sample.html_body,/&lt;script&gt;/);
  assert.match(sample.text_body,/api\/marketing\/unsubscribe/);
- assert.equal(mailer.marketingMailEnabled({SMTP2GO_API_KEY:'secret',MAIL_FROM:'gooby@albaspace.com.tr',MARKETING_EMAIL_ENABLED:'false'}),false);
+ assert.equal(mailer.marketingMailEnabled({SMTP2GO_API_KEY:'secret',MAIL_FROM:'test@example.test',MARKETING_EMAIL_ENABLED:'false'}),false);\n assert.equal(mailer.marketingMailEnabled({SMTP2GO_API_KEY:'secret',MAIL_FROM:'gooby@albaspace.com.tr',MARKETING_EMAIL_ENABLED:'true'}),false);
 });
 test('DEMO email is addressed only to authenticated owner email and never creates real orders',async()=>{
  const base=process.env.GOOBY_TEST_BUNDLE_DIR;
  const worker=(await import(pathToFileURL(join(base,'index.mjs')))).default;
- const env={APP_ORIGIN:'https://gooby.example',SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'public-test',SUPABASE_SERVICE_ROLE_KEY:'service-test',SMTP2GO_API_KEY:'test-secret',MAIL_FROM:'gooby@albaspace.com.tr',PAYMENT_MODE:'disabled',SALES_ENABLED:'false',MARKETING_EMAIL_ENABLED:'false'};
+ const env={APP_ORIGIN:'https://gooby.example',SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'public-test',SUPABASE_SERVICE_ROLE_KEY:'service-test',SMTP2GO_API_KEY:'test-secret',MAIL_FROM:'test@example.test',PAYMENT_MODE:'disabled',SALES_ENABLED:'false',MARKETING_EMAIL_ENABLED:'false'};
  const saved=globalThis.fetch,calls=[];
  try{
   globalThis.fetch=async(url,options)=>{
