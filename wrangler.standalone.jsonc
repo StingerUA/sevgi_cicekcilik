@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "gooby-market",
-  "main": "worker/index.ts",
+  "name": "sevgi-cicekcilik",
+  "main": "worker/gateway.ts",
   "compatibility_date": "2026-10-01",
   "assets": {
     "directory": "./dist-standalone",
@@ -12,25 +12,13 @@
       "/media/*"
     ]
   },
-  "r2_buckets": [
+  "services": [
     {
-      "binding": "GOOBY_MEDIA",
-      "bucket_name": "gooby-media"
+      "binding": "BACKEND",
+      "service": "gooby-market"
     }
   ],
-  "triggers": {
-    "crons": [
-      "*/5 * * * *"
-    ]
-  },
   "observability": {
     "enabled": false
-  },
-  "keep_vars": true,
-  "vars": {
-    "PAYMENT_PROVIDER": "paytr",
-    "PAYTR_MERCHANT_ID": "766630",
-    "EMAIL_NOTIFICATIONS_ENABLED": "false",
-    "MARKETING_EMAIL_ENABLED": "true"
   }
 }
