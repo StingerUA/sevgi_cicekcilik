@@ -43,7 +43,7 @@ const common:Record<string,Record<Locale,string>>={
  'checkout.mixedCartNotice':{tr:'Şimdilik Mağaza ürünlerini ve diğer satıcıların ürünlerini ayrı sipariş etmelisiniz.',en:'For now, Store products and third-party seller products must be ordered separately.',ru:'Пока товары магазина и сторонних продавцов нужно заказывать отдельно.'},
  'checkout.mixedTitle':{tr:'Sepetinizi mağazalara göre ayrı tamamlayın',en:'Check out each store separately',ru:'Оформите заказы у продавцов отдельно'},
  'checkout.mixedHint':{tr:'Mağaza ürünleri ve bağımsız satıcı ürünleri ayrı sipariş olarak oluşturulur.',en:'Store products and third-party seller products are placed as separate orders.',ru:'Товары магазина и независимых продавцов оформляются отдельными заказами.'},
- 'checkout.goobyProducts':{tr:'Mağaza ürünleri',en:'Store products',ru:'Товары Gooby'},
+ 'checkout.goobyProducts':{tr:'Mağaza ürünleri',en:'Store products',ru:'Товары магазина'},
  'checkout.thirdPartyProducts':{tr:'Bağımsız satıcı ürünleri',en:'Third-party seller products',ru:'Товары сторонних продавцов'},
  'checkout.items':{tr:'ürün',en:'items',ru:'тов.'},
  'checkout.sellerCouponNotice':{tr:'Mağaza indirim kuponları diğer satıcıların ürünlerinde geçerli değildir.',en:'Store discount coupons cannot be used on third-party seller products.',ru:'Купоны магазина не действуют на товары сторонних продавцов.'},
