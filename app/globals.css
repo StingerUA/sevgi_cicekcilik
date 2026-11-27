@@ -628,3 +628,6 @@ img,video,iframe{max-width:100%}
  .brand-wordmark strong{font-size:25px}
  .announcement-brand{font-size:8px}
 }
+
+.category-card>span .category-icon-fallback.category-icon-visible,
+.subcategory-card-visual .category-icon-fallback.category-icon-visible{display:grid!important}
