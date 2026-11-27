@@ -9,7 +9,7 @@ import AddressMap from './AddressMap';
 import AuthPanel from '../../standalone/auth-panel';
 import LegalLinks from './LegalLinks';
 import {categoryCopy,productCopy,translate} from '../../lib/i18n';
-type View='home'|'catalog'|'favorites'|'campaigns'|'account'|'orders';
+type View='home'|'catalog'|'favorites'|'account'|'orders';
 type Dialog='cart'|'address'|'login'|'preferences'|'support'|'delete'|'checkout'|'success'|null;
 const categoryStickerIcons:Record<string,LucideIcon>={
  'buketler':Flower2,'gul-buketleri':Flower,'ithal-guller':Flower2,'mevsim-buketleri':Sprout,'gerbera-buketleri':Flower,'karisik-buketler':Flower2,
@@ -22,8 +22,11 @@ export default function Shop(){const{store,setStore,ready,toast,live}=useStore()
  const close=useCallback(()=>{setDialog(null);setProduct(null);setFormError('');setAddressReturn(false);},[]);
  const lines=cartLines(store);
  const deliveryFee=checkoutForm.district==='Umurlu'?30000:store.delivery.fee;
- const subtotal=totals(store,coupon);
- const checkoutSummary={subtotal:subtotal.subtotal,discount:subtotal.discount,delivery:deliveryFee,total:subtotal.total+deliveryFee};
+ const promoTotals=totals(store,coupon);
+ const cartSubtotal=lines.reduce((n,l)=>n+l.variant.price*l.quantity,0);
+ const selectedSum={subtotal:cartSubtotal,discount:promoTotals.discount,delivery:0,total:cartSubtotal-promoTotals.discount};
+ const checkoutSummary={...selectedSum,delivery:deliveryFee,total:selectedSum.total+deliveryFee};
+ const sum=checkoutSummary;
  const checkoutCart=store.cart;
  const checkoutStore=store;
  const count=store.cart.reduce((s,l)=>s+l.quantity,0);const address=store.addresses.find(a=>a.id===store.selectedAddress);
