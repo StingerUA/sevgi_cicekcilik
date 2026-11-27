@@ -1,4 +1,4 @@
-name: Deploy Gooby to Cloudflare
+name: Deploy Sevgi Çiçekçilik to Cloudflare
 on:
   workflow_dispatch:
   push:
@@ -6,11 +6,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: gooby-production
+  group: sevgi-cicekcilik-production
   cancel-in-progress: false
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[deploy-gooby]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[deploy-sevgi]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
@@ -31,4 +31,4 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
         run: pnpm deploy:cloudflare
       - name: Check published storefront and payment return
-        run: pnpm verify:deployment https://gooby-market.nncdecdgc.workers.dev
+        run: pnpm verify:deployment https://sevgi-cicekcilik.nncdecdgc.workers.dev
