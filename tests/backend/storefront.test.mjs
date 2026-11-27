@@ -139,7 +139,8 @@ test('DEMO mail templates visibly disclose that no order or payment exists',asyn
  assert.doesNotMatch(sample.html_body,/<script>/);
  assert.match(sample.html_body,/&lt;script&gt;/);
  assert.match(sample.text_body,/api\/marketing\/unsubscribe/);
- assert.equal(mailer.marketingMailEnabled({SMTP2GO_API_KEY:'secret',MAIL_FROM:'test@example.test',MARKETING_EMAIL_ENABLED:'false'}),false);\n assert.equal(mailer.marketingMailEnabled({SMTP2GO_API_KEY:'secret',MAIL_FROM:'gooby@albaspace.com.tr',MARKETING_EMAIL_ENABLED:'true'}),false);
+ assert.equal(mailer.marketingMailEnabled({SMTP2GO_API_KEY:'secret',MAIL_FROM:'test@example.test',MARKETING_EMAIL_ENABLED:'false'}),false);
+ assert.equal(mailer.marketingMailEnabled({SMTP2GO_API_KEY:'secret',MAIL_FROM:'gooby@albaspace.com.tr',MARKETING_EMAIL_ENABLED:'true'}),false);
 });
 test('DEMO email is addressed only to authenticated owner email and never creates real orders',async()=>{
  const base=process.env.GOOBY_TEST_BUNDLE_DIR;
