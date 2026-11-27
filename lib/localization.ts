@@ -797,7 +797,7 @@ const phrases:Record<string,Record<Exclude<Locale,'tr'>,string>>={
  'Teslimat ücreti':{en:"Delivery fee",ru:"Стоимость доставки"},
  'Ödeme bekliyor':{en:"Awaiting payment",ru:"Ожидает оплаты"},
  'Sağlayıcı bağlantısı ve gönderim ayarları gerekiyor.':{en:"Provider connection and sending settings are required.",ru:"Необходимо настроить подключение провайдера и отправку."},
- 'Sevgi Çiçekçilik kaynak deposu: StingerUA/gooby. Bağımsız Cloudflare kurulumu hazırlanmıştır.':{en:"Sevgi Çiçekçilik source repository: StingerUA/gooby. A separate Cloudflare deployment has been prepared.",ru:"Репозиторий Sevgi Çiçekçilik: StingerUA/gooby. Подготовлено отдельное развёртывание Cloudflare."},
+ 'Mağaza kaynak deposu ve Cloudflare dağıtımı hazırlanmıştır.':{en:"Store source repository and Cloudflare deployment are prepared.",ru:"Подготовлены исходный код магазина и развёртывание Cloudflare."},
  'Ürünü düzenle':{en:"Edit product",ru:"Редактировать товар"},
  'satıştan kaldırılacak. Geçmiş siparişler ve stok kayıtları korunur.':{en:"will be removed from sale. Past orders and stock records will be retained.",ru:"будет снят с продажи. История заказов и складские записи сохранятся."},
  'örnek katalogdan kaldırılacak. Geçmiş test siparişleri korunur.':{en:"will be removed from the demo catalogue. Past test orders will be retained.",ru:"будет удалён из демокаталога. История тестовых заказов сохранится."},
