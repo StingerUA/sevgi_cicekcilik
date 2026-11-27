@@ -26,7 +26,7 @@ export default function Shop(){const{store,setStore,ready,toast,live}=useStore()
  const cartSubtotal=lines.reduce((n,l)=>n+l.variant.price*l.quantity,0);
  const selectedSum={subtotal:cartSubtotal,discount:promoTotals.discount,delivery:0,total:cartSubtotal-promoTotals.discount};
  const checkoutSummary={...selectedSum,delivery:deliveryFee,total:selectedSum.total+deliveryFee};
- const sum=checkoutSummary;
+ const sum=checkoutSummary;const deliveryPending=false;
  const checkoutCart=store.cart;
  const checkoutStore=store;
  const count=store.cart.reduce((s,l)=>s+l.quantity,0);const address=store.addresses.find(a=>a.id===store.selectedAddress);
