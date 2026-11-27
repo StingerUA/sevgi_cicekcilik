@@ -653,3 +653,17 @@ img,video,iframe{max-width:100%}
 .payment-option.disabled{background:var(--soft);opacity:.82}
 .payment-option.selected{border-color:var(--green);background:var(--pale)}
 @media(max-width:600px){.checkout-form .form-grid{grid-template-columns:1fr}.payment-option{gap:10px;padding:13px}.checkout-form section{padding-bottom:13px}}
+
+/* Sevgi Çiçekçilik uploaded brand mark */
+.site-header .brand{gap:10px;min-width:205px}
+.brand-logo{width:58px;height:58px;object-fit:contain;flex:0 0 auto;border-radius:50%;background:#fff}
+.footer-brand-logo{width:54px;height:54px;object-fit:contain;border-radius:50%;background:#fff;margin-bottom:12px}
+.payment-brand{display:flex;align-items:center;gap:11px}
+.payment-brand .brand-logo{width:54px;height:54px}
+.payment-brand .brand-wordmark{margin:0}
+@media(max-width:760px){
+ .site-header .brand{min-width:0;gap:7px}
+ .site-header .brand-logo{width:44px;height:44px}
+ .site-header .brand-wordmark strong{font-size:22px}
+ .site-header .brand-wordmark small{font-size:7px;letter-spacing:1.8px}
+}
