@@ -43,6 +43,17 @@ test('published-site checks use only public GETs and do not claim disabled payme
  assert.equal(result.ok,true);assert.equal(result.summary.paymentsReady,false);assert.equal(result.summary.mode,'disabled');
  assert.equal(calls.length,9);assert.ok(calls.every(x=>x.method==='GET'));assert.equal(calls.some(x=>/checkout|callback/.test(x.url)),false);
 });
+test('deployment verification accepts current Sevgi legal notice placeholder titles',async()=>{
+ const base=service();
+ const fetcher=async(url,options)=>{
+  const path=new URL(url).pathname;
+  if(path==='/kullanim-kosullari/')return new Response('Satış koşulları güncelleniyor',{headers:{'Content-Type':'text/html'}});
+  if(path==='/kvkk-aydinlatma-metni/')return new Response('KVKK aydınlatma metni hazırlanıyor',{headers:{'Content-Type':'text/html'}});
+  return base.fetcher(url,options);
+ };
+ const result=await verifyDeployment(origin,{fetcher});
+ assert.equal(result.ok,true);
+});
 test('activation checks fail until payments, merchant details and live sales are ready',async()=>{
  const unready=await verifyDeployment(origin,{...service(),requireLive:true});assert.equal(unready.ok,false);
  const ready=await verifyDeployment(origin,{...service({config:{paymentProvider:'paytr',paymentMode:'live',paymentsReady:true,salesEnabled:true,merchantName:'Test Shop',termsUrl:origin+'/terms',privacyUrl:origin+'/privacy'}}),requireLive:true});assert.equal(ready.ok,true);
