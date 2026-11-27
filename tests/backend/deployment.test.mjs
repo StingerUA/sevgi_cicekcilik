@@ -31,7 +31,7 @@ function service({config={},delivery=75000,csp="frame-src 'self' https://www.pay
   calls.push({url,method:options.method});assert.equal(options.method,'GET');assert.equal(options.redirect,'error');assert.equal(new URL(url).origin,origin);
   const path=new URL(url).pathname;
   if(path==='/api/health')return Response.json({status:health,database:'connected'});
-  if(path==='/api/config')return Response.json({configured:true,paymentProvider:'paytr',paymentMode:'disabled',paymentsReady:false,salesEnabled:false,...config});
+  if(path==='/api/config')return Response.json({configured:true,paymentProvider:'disabled',paymentMode:'disabled',paymentsReady:false,salesEnabled:false,...config});
   if(path==='/api/catalog')return htmlAsJson?new Response('<html>Login</html>',{headers:{'Content-Type':'text/html'}}):Response.json({delivery:{freeOver:delivery},products:[],orders:[],tickets:[],customer:null});
   const body=path.includes('/return')?'Ödeme durumunuzu kontrol edin':path.includes('kullanim')?'Kullanım Koşulları':path.includes('kvkk')?'Aydınlatma Metni':'<div id="root"></div>';
   return new Response(body,{headers:{'Content-Type':'text/html','Content-Security-Policy':csp}});
@@ -45,7 +45,7 @@ test('published-site checks use only public GETs and do not claim disabled payme
 });
 test('activation checks fail until payments, merchant details and live sales are ready',async()=>{
  const unready=await verifyDeployment(origin,{...service(),requireLive:true});assert.equal(unready.ok,false);
- const ready=await verifyDeployment(origin,{...service({config:{paymentMode:'live',paymentsReady:true,salesEnabled:true,merchantName:'Test Shop',termsUrl:origin+'/terms',privacyUrl:origin+'/privacy'}}),requireLive:true});assert.equal(ready.ok,true);
+ const ready=await verifyDeployment(origin,{...service({config:{paymentProvider:'paytr',paymentMode:'live',paymentsReady:true,salesEnabled:true,merchantName:'Test Shop',termsUrl:origin+'/terms',privacyUrl:origin+'/privacy'}}),requireLive:true});assert.equal(ready.ok,true);
 });
 test('published-site checks detect the original blocked-return CSP and wrong delivery setting',async()=>{
  const result=await verifyDeployment(origin,{...service({csp:"frame-src https://www.paytr.com; frame-ancestors 'none';",delivery:100000}),expectedFreeOver:75000});

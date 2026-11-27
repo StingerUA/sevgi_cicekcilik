@@ -2,7 +2,7 @@ import {ArrowLeft,ShieldCheck} from 'lucide-react';
 
 export default function PaymentPage(){
  return <main className="payment-page">
-  <a href="/" className="payment-brand"><span className="brand-wordmark"><strong>SEVGİ</strong><small>ÇİÇEKÇİLİK</small></span></a>
+  <a href="/" className="payment-brand"><img className="brand-logo" src="/assets/176130220_870537403585888_6369520960664342227_n.jpg" alt="" width={54} height={54}/><span className="brand-wordmark"><strong>SEVGİ</strong><small>ÇİÇEKÇİLİK</small></span></a>
   <h1>Kart ile ödeme</h1>
   <p><ShieldCheck size={19}/> Güvenli ödeme altyapısı</p>
   <section className="payment-state">

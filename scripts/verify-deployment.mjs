@@ -15,7 +15,8 @@ export async function verifyDeployment(origin,{fetcher=fetch,expectedFreeOver,re
  const [health,config,catalog]=await Promise.all(['/api/health','/api/config','/api/catalog'].map(p=>read(p,'json')));
  check('Database health',health.data.status==='ok'&&health.data.database==='connected');
  check('Application configured',config.data.configured===true);
- check('PayTR selected',config.data.paymentProvider==='paytr');
+ if(requirePayments||requireLive)check('Card payment provider is configured',!!config.data.paymentProvider&&config.data.paymentProvider!=='disabled');
+ else check('Demo payments remain disabled',config.data.paymentProvider==='disabled'&&config.data.paymentMode==='disabled'&&config.data.paymentsReady===false&&config.data.salesEnabled===false);
  check('Payment mode recognised',['disabled','sandbox','live'].includes(config.data.paymentMode));
  check('Public configuration excludes server credentials',!Object.keys(config.data).some(k=>/service.?role|merchant.?key|merchant.?salt|secret/i.test(k)));
  check('Customer and payment data excluded from public catalog',!catalog.data.user&&!catalog.data.customer&&!(catalog.data.orders?.length)&&!(catalog.data.tickets?.length));
@@ -43,7 +44,7 @@ export async function verifyDeployment(origin,{fetcher=fetch,expectedFreeOver,re
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const [origin,...flags]=process.argv.slice(2);
  try{
-  if(!origin)throw Error('Usage: pnpm verify:deployment https://YOUR_GOOBY_ORIGIN [--free-over=75000] [--require-payments|--require-live]');
+  if(!origin)throw Error('Usage: pnpm verify:deployment https://YOUR_SEVGI_ORIGIN [--free-over=75000] [--require-payments|--require-live]');
   if(flags.some(f=>!['--require-payments','--require-live'].includes(f)&&!/^--free-over=\d+$/.test(f)))throw Error('Unknown verification option.');
   const amount=flags.find(f=>f.startsWith('--free-over='));
   const result=await verifyDeployment(origin,{expectedFreeOver:amount?Number(amount.split('=')[1]):undefined,requirePayments:flags.includes('--require-payments'),requireLive:flags.includes('--require-live')});

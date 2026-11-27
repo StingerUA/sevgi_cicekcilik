@@ -1,5 +1,5 @@
 {
-  "name": "gooby-market",
+  "name": "sevgi-cicekcilik",
   "version": "0.1.0",
   "private": true,
   "engines": {
@@ -14,7 +14,7 @@
     "db:generate": "drizzle-kit generate",
     "test": "node --experimental-strip-types --test tests/commerce.test.mjs",
     "build:standalone": "vite build --config vite.standalone.config.ts",
-    "deploy:cloudflare": "wrangler deploy --config wrangler.standalone.jsonc",
+    "deploy:cloudflare": "wrangler deploy --config wrangler.standalone.jsonc && wrangler deploy --config wrangler.backend.jsonc",
     "check": "tsc --noEmit",
     "check:config": "node scripts/deploy-check.mjs",
     "verify:deployment": "node scripts/verify-deployment.mjs",

@@ -8,6 +8,7 @@ import {drainTransactionalMail,drainMarketingMail,mailTestReady,marketingMailEna
 const cache=()=> (caches as CacheStorage&{default:Cache}).default;
 async function handle(request:Request,env:Env,ctx:ExecutionContext){
  const url=new URL(request.url),path=url.pathname;
+ if((request.method==='GET'||request.method==='HEAD')&&url.hostname==='gooby-market.nncdecdgc.workers.dev'&&!path.startsWith('/api/')&&!path.startsWith('/media/'))return Response.redirect('https://sevgi-cicekcilik.nncdecdgc.workers.dev'+path+url.search,301);
  if(path==='/api/config'&&request.method==='GET')return json({configured:configured(env),supabaseUrl:env.SUPABASE_URL||'',supabaseKey:env.SUPABASE_ANON_KEY||'',paymentMode:'disabled',paymentProvider:'disabled',paymentsReady:false,salesEnabled:false,termsUrl:env.TERMS_URL||'',privacyUrl:env.PRIVACY_URL||'',merchantName:env.MERCHANT_NAME&&!/gooby/i.test(env.MERCHANT_NAME)?env.MERCHANT_NAME:'Sevgi Çiçekçilik',emailNotificationsEnabled:env.EMAIL_NOTIFICATIONS_ENABLED==='true'&&mailTestReady(env),emailTestReady:mailTestReady(env),marketingEmailEnabled:marketingMailEnabled(env)});
  if(path==='/api/health'&&request.method==='GET'){
   if(!configured(env))return json({status:'setup_required',database:'not_configured'},503);
