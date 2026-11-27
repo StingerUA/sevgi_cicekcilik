@@ -45,7 +45,7 @@ test('published-site checks use only public GETs and do not claim disabled payme
 });
 test('activation checks fail until payments, merchant details and live sales are ready',async()=>{
  const unready=await verifyDeployment(origin,{...service(),requireLive:true});assert.equal(unready.ok,false);
- const ready=await verifyDeployment(origin,{...service({config:{paymentMode:'live',paymentsReady:true,salesEnabled:true,merchantName:'Test Shop',termsUrl:origin+'/terms',privacyUrl:origin+'/privacy'}}),requireLive:true});assert.equal(ready.ok,true);
+ const ready=await verifyDeployment(origin,{...service({config:{paymentProvider:'paytr',paymentMode:'live',paymentsReady:true,salesEnabled:true,merchantName:'Test Shop',termsUrl:origin+'/terms',privacyUrl:origin+'/privacy'}}),requireLive:true});assert.equal(ready.ok,true);
 });
 test('published-site checks detect the original blocked-return CSP and wrong delivery setting',async()=>{
  const result=await verifyDeployment(origin,{...service({csp:"frame-src https://www.paytr.com; frame-ancestors 'none';",delivery:100000}),expectedFreeOver:75000});
