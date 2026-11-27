@@ -640,3 +640,16 @@ img,video,iframe{max-width:100%}
 .occasion-card span{font-size:12px;line-height:1.55;color:var(--muted)}
 .legal-links span{font-size:11px;color:var(--muted);cursor:default;text-decoration:none}
 @media(max-width:760px){.occasion-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.occasion-card{min-height:145px;padding:17px}.occasion-card b{font-size:17px}.occasion-card span{font-size:11px}}
+
+
+/* Local florist checkout form and temporarily disabled card payment */
+.checkout-form{padding-bottom:8px}
+.checkout-form section{padding:8px 0 18px;border-bottom:1px solid var(--line)}
+.checkout-form section h3{margin:8px 0 15px}
+.checkout-form textarea{min-height:84px;resize:vertical}
+.payment-option{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:16px;margin:12px 0;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.payment-option b{font-size:13px}
+.payment-option p{font-size:12px;line-height:1.65;color:var(--muted);margin-top:6px}
+.payment-option.disabled{background:var(--soft);opacity:.82}
+.payment-option.selected{border-color:var(--green);background:var(--pale)}
+@media(max-width:600px){.checkout-form .form-grid{grid-template-columns:1fr}.payment-option{gap:10px;padding:13px}.checkout-form section{padding-bottom:13px}}

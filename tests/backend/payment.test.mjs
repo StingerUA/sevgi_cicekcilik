@@ -23,6 +23,21 @@ test('provider initialize uses stored price, idempotent conversation and no clie
 test('API rejects request without valid session before invoking a database command',async()=>{const calls=[];globalThis.fetch=async url=>{calls.push(String(url));return Response.json({}, {status:401});};const response=await worker.fetch(new Request(env.APP_ORIGIN+'/api/command',{method:'POST',headers:{Origin:env.APP_ORIGIN,Authorization:'Bearer invalid','Content-Type':'application/json'},body:JSON.stringify({action:'product.hide',data:{id:'cheese'}})}),env,{});assert.equal(response.status,401);assert.equal(calls.length,1);assert.match(calls[0],/auth\/v1\/user/);});
 test('API rejects cross-origin mutation even with a bearer token',async()=>{globalThis.fetch=()=>{throw new Error('must not reach network');};const response=await worker.fetch(new Request(env.APP_ORIGIN+'/api/command',{method:'POST',headers:{Origin:'https://evil.example',Authorization:'Bearer valid'},body:'{}'}),env,{});assert.equal(response.status,403);});
 test('unconfigured production backend fails closed',async()=>{const response=await worker.fetch(new Request('https://gooby.example/api/checkout',{method:'POST',headers:{Origin:'https://gooby.example'},body:'{}'}),{APP_ORIGIN:'https://gooby.example'},{});assert.equal(response.status,503);});
+test('old live PayTR secrets cannot reactivate florist checkout',async()=>{
+ const saved=globalThis.fetch;
+ try{
+  globalThis.fetch=()=>{throw new Error('disabled checkout must not reach auth or payment providers');};
+  const live={...env,PAYMENT_MODE:'live',PAYMENT_PROVIDER:'paytr',SALES_ENABLED:'true',PAYTR_MERCHANT_ID:'123456',PAYTR_MERCHANT_KEY:'old-key',PAYTR_MERCHANT_SALT:'old-salt'};
+  const config=await worker.fetch(new Request(env.APP_ORIGIN+'/api/config'),live,{});
+  const publicConfig=await config.json();
+  assert.equal(publicConfig.paymentMode,'disabled');
+  assert.equal(publicConfig.paymentProvider,'disabled');
+  assert.equal(publicConfig.paymentsReady,false);
+  assert.equal(publicConfig.salesEnabled,false);
+  const response=await worker.fetch(new Request(env.APP_ORIGIN+'/api/checkout',{method:'POST',headers:{Origin:env.APP_ORIGIN,Authorization:'Bearer valid','Content-Type':'application/json'},body:'{}'}),live,{});
+  assert.equal(response.status,503);
+ }finally{globalThis.fetch=saved;}
+});
 test('webhook with missing signature cannot change state',async()=>{globalThis.fetch=()=>{throw new Error('must not reach network');};const response=await worker.fetch(new Request(env.APP_ORIGIN+'/api/payments/webhook',{method:'POST',body:JSON.stringify({token:'t'})}),env,{});assert.equal(response.status,401);});
 test('stopping live sales still reconciles payments already in progress',async()=>{let state;globalThis.fetch=async(url,options)=>{if(String(url).includes('iyzipay.com')){assert.equal(new URL(url).origin,'https://api.iyzipay.com');return Response.json(await signedResult());}state=JSON.parse(options.body).p_data.state;return Response.json({});};await reconcile({...env,PAYMENT_MODE:'live',SALES_ENABLED:'false'},{...record,order:{...order,test:false}});assert.equal(state,'paid');});
 test('stopping live sales prevents a new payment initialization',async()=>{globalThis.fetch=()=>{throw new Error('must not reach network');};await assert.rejects(initialize({...env,PAYMENT_MODE:'live',SALES_ENABLED:'false'},{...order,test:false},{id:'buyer',email:'test@example.com'},'12345678901','127.0.0.1'),/Canlı satış/);});

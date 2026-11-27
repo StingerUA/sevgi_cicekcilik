@@ -21,18 +21,36 @@ export const categories: Category[] = [
  {id:'kutuda-cicek',name:'Kutuda çiçek',short:'Kutuda çiçek',image:'',color:'#f7edf0'},
  {id:'orkideler',name:'Orkideler',short:'Orkideler',image:'',color:'#f2edf4'},
  {id:'saksi-cicekleri',name:'Saksı çiçekleri',short:'Saksı çiçekleri',image:'',color:'#edf2e9'},
- {id:'teraryum-bonsai-kaktus',name:'Teraryum, bonsai & kaktüs',short:'Teraryum',image:'',color:'#eef1e9'},
- {id:'cicek-cikolata',name:'Çiçek & çikolata',short:'Çiçek & çikolata',image:'',color:'#f5edf0'},
- {id:'isteme-nisan',name:'İsteme & nişan',short:'İsteme & nişan',image:'',color:'#f6edf0'},
- {id:'dogum-gunu',name:'Doğum günü',short:'Doğum günü',image:'',color:'#f8f0e8'},
- {id:'yeni-bebek',name:'Yeni bebek',short:'Yeni bebek',image:'',color:'#f0edf2'},
- {id:'gecmis-olsun',name:'Geçmiş olsun',short:'Geçmiş olsun',image:'',color:'#edf2eb'},
- {id:'gelin-arabasi',name:'Gelin arabası süsleme',short:'Gelin arabası',image:'',color:'#f6edf0'},
- {id:'organizasyon',name:'Organizasyon & dekorasyon',short:'Organizasyon',image:'',color:'#f1edf2'},
+ {id:'teraryum-bonsai-kaktus',name:'Teraryum & bonsai',short:'Teraryum',image:'',color:'#eef1e9'},
  {id:'celenkler',name:'Çelenkler',short:'Çelenkler',image:'',color:'#edf1e9'},
- {id:'ozel-tasarimlar',name:'Özel tasarımlar',short:'Özel tasarımlar',image:'',color:'#f4edf1'},
 ];
-export const initialProducts: Product[] = [];
+export const initialProducts: Product[] = [
+ {
+  id:'demo-red-rose-11',name:'11 Kırmızı Gül Buketi',description:'Kırmızı güller, doğal yeşillikler ve sade ambalajla hazırlanan örnek buket.',category:'gul-buketleri',origin:'Aydın',images:['https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=1000&q=85'],variants:[{id:'standard',label:'11 dal',price:129000,stock:12}],published:true,featured:true,badge:'DEMO',
+  translations:{en:{name:'11 Red Rose Bouquet',description:'A sample bouquet of red roses with fresh greenery and simple wrapping.'},ru:{name:'Букет из 11 красных роз',description:'Демонстрационный букет красных роз с зеленью и лаконичной упаковкой.'}}
+ },
+ {
+  id:'demo-pink-seasonal',name:'Pembe Mevsim Buketi',description:'Pembe ve beyaz mevsim çiçeklerinden oluşan, günün renklerine göre hazırlanan örnek buket.',category:'mevsim-buketleri',origin:'Aydın',images:['https://images.unsplash.com/photo-1520763185298-1b434c919102?w=1000&q=85'],variants:[{id:'standard',label:'Standart',price:99000,stock:10}],published:true,featured:true,badge:'DEMO',
+  translations:{en:{name:'Pink Seasonal Bouquet',description:'A sample bouquet of pink and white seasonal flowers.'},ru:{name:'Розовый сезонный букет',description:'Демонстрационный букет из розовых и белых сезонных цветов.'}}
+ },
+ {
+  id:'demo-mixed-bouquet',name:'Renkli Karışık Buket',description:'Canlı renklerde çiçekler ve yeşilliklerle hazırlanan neşeli örnek aranjman.',category:'karisik-buketler',origin:'Aydın',images:['https://images.unsplash.com/photo-1563241527-3004b7be0ffd?w=1000&q=85'],variants:[{id:'standard',label:'Standart',price:115000,stock:8}],published:true,featured:true,badge:'DEMO',
+  translations:{en:{name:'Colourful Mixed Bouquet',description:'A cheerful sample arrangement with colourful flowers and greenery.'},ru:{name:'Яркий сборный букет',description:'Яркая демонстрационная композиция из разных цветов и зелени.'}}
+ },
+ {
+  id:'demo-gerbera',name:'Gerbera Bahçesi',description:'Renkli gerberalardan oluşan, sade ve ferah görünümlü örnek buket.',category:'gerbera-buketleri',origin:'Aydın',images:['https://images.unsplash.com/photo-1487070183336-b863922373d4?w=1000&q=85'],variants:[{id:'standard',label:'9 dal',price:89000,stock:9}],published:true,featured:false,badge:'DEMO',
+  translations:{en:{name:'Gerbera Garden',description:'A fresh-looking sample bouquet of colourful gerberas.'},ru:{name:'Букет «Сад гербер»',description:'Лёгкий демонстрационный букет из разноцветных гербер.'}}
+ },
+ {
+  id:'demo-white-box',name:'Kutuda Beyaz Çiçekler',description:'Beyaz çiçeklerle hazırlanan, hediye etmeye hazır örnek kutu aranjmanı.',category:'kutuda-cicek',origin:'Aydın',images:['https://images.unsplash.com/photo-1525310072745-f49212b5ac6d?w=1000&q=85'],variants:[{id:'standard',label:'Orta boy',price:159000,stock:6}],published:true,featured:false,badge:'DEMO',
+  translations:{en:{name:'White Flowers in a Box',description:'A sample gift-ready flower box in elegant white tones.'},ru:{name:'Белые цветы в коробке',description:'Демонстрационная подарочная композиция в белых тонах.'}}
+ },
+ {
+  id:'demo-orchid',name:'Çift Dal Mor Orkide',description:'Dekoratif saksıda iki dallı mor orkide için örnek ürün sunumu.',category:'orkideler',origin:'Aydın',images:['https://images.unsplash.com/photo-1501004318641-b39e6451bec6?w=1000&q=85'],variants:[{id:'standard',label:'2 dal',price:139000,stock:5}],published:true,featured:false,badge:'DEMO',
+  translations:{en:{name:'Two-Stem Purple Orchid',description:'A sample presentation of a two-stem purple orchid in a decorative pot.'},ru:{name:'Фиолетовая орхидея, 2 ветви',description:'Демонстрационный товар: двухветочная орхидея в декоративном горшке.'}}
+ }
+];
+
 export const initialStore:Store={
  version:1,
  products:initialProducts,
@@ -44,7 +62,7 @@ export const initialStore:Store={
  campaigns:[],
  profile:{name:'',email:'',phone:'',preview:false},
  preferences:{email:false,push:false,sms:false,theme:'light',language:'tr'},
- delivery:{fee:0,freeOver:Number.MAX_SAFE_INTEGER,minimum:0,districts:[]},
+ delivery:{fee:4900,freeOver:150000,minimum:0,districts:['Efeler','Umurlu','İncirliova','Germencik','Köşk','Nazilli','Söke','Kuşadası']},
  tickets:[]
 };
 export const money=(value:number)=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:2}).format(value/100);

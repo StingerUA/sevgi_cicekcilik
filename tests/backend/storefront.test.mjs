@@ -185,7 +185,8 @@ test('public florist catalogue excludes third-party seller inventory and non-flo
  const shop=await readFile('app/components/Shop.tsx','utf8');
  const live=await readFile('standalone/live-store.tsx','utf8');
  assert.match(live,/const flowerCategories=new Set/);
- assert.match(live,/products:snapshot\.products\.filter\(p=>!p\.sellerId&&flowerCategories\.has\(p\.category\)\)/);
+ assert.match(live,/const flowerProducts=\(snapshot\.products\|\|\[\]\)\.filter\(p=>!p\.sellerId&&flowerCategories\.has\(p\.category\)\)/);
+ assert.match(live,/products:flowerProducts\.length\?flowerProducts:initialProducts/);
  assert.doesNotMatch(shop,/className=\{\`wholesale-entry/);
  assert.doesNotMatch(shop,/title:'Satıcı paneli'/);
 });
