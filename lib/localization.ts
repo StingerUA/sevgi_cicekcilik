@@ -892,7 +892,6 @@ const phrases:Record<string,Record<Exclude<Locale,'tr'>,string>>={
  'Çiçek, buket veya özel tasarım arayın…':{en:'Search flowers, bouquets or custom designs…',ru:'Найдите цветы, букеты или авторские композиции…'},
  'Teslimat ücreti ve bölge uygunluğu, yeni mağaza koşulları doğrulandıktan sonra gösterilecektir.':{en:'Delivery fees and eligible areas will be shown once the new store terms are confirmed.',ru:'Стоимость и зоны доставки будут указаны после подтверждения новых условий магазина.'},
  'Özel günler':{en:'Special occasions',ru:'Особые поводы'},
- 'checkout.storeProducts':{tr:'Mağaza ürünleri',en:'Store products',ru:'Товары магазина'}
 
 };
 
