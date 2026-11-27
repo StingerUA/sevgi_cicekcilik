@@ -570,3 +570,73 @@ img,video,iframe{max-width:100%}
  .gooby-banner-slide>.gooby-banner-media{position:absolute!important;height:100%!important}
 }
 @media(prefers-reduced-motion:reduce){.gooby-banner-loading-shimmer{animation:none}}
+
+/* Sevgi Çiçekçilik visual identity — warm floral palette, independent of the legacy marketplace theme. */
+:root{--bg:#fcf8f7;--surface:#fffdfc;--soft:#f7eff0;--text:#30242a;--muted:#8b7a80;--line:#eee1e4;--green:#9b5264;--green-dark:#703849;--pale:#f6e8eb;--yellow:#e7c8a6;--shadow:0 12px 40px #61394512}
+[data-theme=dark]{--bg:#1f171b;--surface:#2b2025;--soft:#392a31;--text:#f6edf0;--muted:#c3aeb6;--line:#4a3540;--green:#db9bae;--green-dark:#edbccb;--pale:#422e37;--yellow:#dec4a5;--shadow:0 12px 40px #0003}
+.brand{gap:0;min-width:120px}
+.brand-wordmark{display:flex;flex-direction:column;align-items:flex-start;gap:0;line-height:1}
+.brand-wordmark strong{font-family:Georgia,'Times New Roman',serif;font-size:29px;letter-spacing:2px;font-weight:600;color:var(--green-dark)}
+.brand-wordmark small{font-size:8px;letter-spacing:2.8px;font-weight:700;color:var(--muted);margin-top:5px}
+.footer-brand .brand-wordmark{margin-bottom:19px}
+.footer-brand .brand-wordmark strong{font-size:27px}
+.footer-brand .brand-wordmark small{font-size:8px}
+.admin-brand .brand-flower-mark{width:46px;height:46px;display:grid;place-items:center;border-radius:50%;background:#ffffff18;color:#f1cbd4}
+.admin-brand .brand-flower-mark svg{width:25px;height:25px}
+.admin-brand>span:last-child{color:white;font-size:22px;font-weight:700;letter-spacing:-.5px}
+.admin-brand small{display:block;font-size:8px;font-weight:400;letter-spacing:1.3px;margin-top:4px;color:#e6c9d0}
+.admin-sidebar{background:#4b2936}
+.admin-sidebar nav .active{background:#f4e5e8;color:#6c3949}
+.admin-sidebar nav button b{background:#d7aeba;color:#4b2936}
+.category-icon-fallback.category-icon-visible{display:grid}
+.category-sticker.category-icon-fallback{color:var(--green)}
+.category-card>span,.subcategory-card-visual{background:linear-gradient(145deg,#fbf3f4,#f3e5e9);border:1px solid #eedde2}
+.announcement{background:#6e3b4c;color:#fff}
+.announcement-brand{font-size:9px;letter-spacing:1.3px;font-weight:700;color:#fff}
+.announcement .preview-label{font-size:9px;color:#f3dfe4}
+.flower-hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(220px,.75fr);align-items:center;gap:24px;min-height:330px;margin:20px 0 32px;padding:clamp(26px,5vw,62px);border-radius:18px;overflow:hidden;background:linear-gradient(118deg,#f7e9ec 0%,#f5eeee 55%,#eee4e6 100%);color:#4a2b37;position:relative}
+.flower-hero-copy{position:relative;z-index:1;max-width:620px}
+.flower-hero .eyebrow{color:#9a5969}
+.flower-hero h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(38px,5.5vw,68px);line-height:1.02;letter-spacing:-1.5px;font-weight:500;margin:16px 0 18px;color:#4a2b37}
+.flower-hero p{max-width:520px;color:#775c65;font-size:15px;line-height:1.8}
+.flower-hero .primary{margin-top:24px;background:#8d4c60;color:white}
+.flower-hero-art{min-height:210px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:#b77d8c;position:relative}
+.flower-hero-art:before,.flower-hero-art:after{content:"";position:absolute;border:1px solid #d7b2bc;border-radius:50%;width:235px;height:235px;opacity:.45}
+.flower-hero-art:after{width:185px;height:185px}
+.flower-hero-art svg{position:relative;z-index:1;width:105px;height:105px}
+.flower-hero-art span{position:relative;z-index:1;text-align:center;font-family:Georgia,serif;font-size:20px;line-height:1.2;color:#79515e}
+.welcome-promo{background:#f5e9ec;border:1px solid #ead7dd;color:#4a2b37}
+.welcome-promo .promo-mark{border-color:#d6abb7;color:#9b5264}
+.welcome-promo p{color:#795d67}
+.welcome-promo .primary{background:#8d4c60;color:white}
+.promo-watermark{color:#ead5db}
+.checkout-delivery-hint{display:block;padding:12px 14px;border-radius:9px;background:var(--pale);color:var(--muted);font-size:11px;line-height:1.6;margin:10px 0}
+.footer-address{display:block;max-width:240px;color:var(--muted);font-size:10px;line-height:1.6;margin-top:12px}
+.standalone-flower-mark{display:inline-flex;flex-direction:column;align-items:center;gap:2px;color:#8d4c60;font-family:Georgia,serif;font-size:34px;line-height:1;font-weight:700}
+.standalone-flower-mark small{font-family:Arial,sans-serif;font-size:8px;letter-spacing:2.4px}
+.payment-brand .brand-wordmark{margin:0 0 10px}
+.payment-brand .brand-wordmark strong{font-size:26px}
+@media(max-width:760px){
+ .flower-hero{grid-template-columns:1fr;min-height:0;padding:28px 24px;margin:14px 0 25px;gap:8px}
+ .flower-hero h1{font-size:clamp(38px,10vw,48px);margin:12px 0}
+ .flower-hero p{font-size:12px;line-height:1.65}
+ .flower-hero-art{min-height:105px;flex-direction:row;justify-content:flex-end;padding-right:10px}
+ .flower-hero-art:before{width:130px;height:130px}
+ .flower-hero-art:after{width:100px;height:100px}
+ .flower-hero-art svg{width:62px;height:62px}
+ .flower-hero-art span{font-size:15px}
+ .brand-wordmark strong{font-size:25px}
+ .announcement-brand{font-size:8px}
+}
+
+.category-card>span .category-icon-fallback.category-icon-visible,
+.subcategory-card-visual .category-icon-fallback.category-icon-visible{display:grid!important}
+
+.occasion-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:26px}
+.occasion-card{min-height:170px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:10px;padding:22px;text-align:left;border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,#fffdfc,#f8eef0);color:var(--green-dark);transition:transform .2s,box-shadow .2s}
+.occasion-card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+.occasion-card svg{color:var(--green)}
+.occasion-card b{font-family:Georgia,serif;font-size:20px;font-weight:600}
+.occasion-card span{font-size:12px;line-height:1.55;color:var(--muted)}
+.legal-links span{font-size:11px;color:var(--muted);cursor:default;text-decoration:none}
+@media(max-width:760px){.occasion-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.occasion-card{min-height:145px;padding:17px}.occasion-card b{font-size:17px}.occasion-card span{font-size:11px}}

@@ -1,19 +1,17 @@
 {
   "id": "/",
-  "name": "City Guide İstanbul",
-  "short_name": "City Guide",
-  "description": "Городской гид по Стамбулу: Русский · Türkçe · English",
+  "name": "Sevgi Çiçekçilik",
+  "short_name": "Sevgi Çiçekçilik",
+  "description": "Aydın’da buketler, güller, orkideler ve özel günler için çiçek tasarımları.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "lang": "ru",
-  "categories": ["travel", "navigation", "lifestyle"],
-  "background_color": "#faf9fb",
-  "theme_color": "#bb2a62",
+  "lang": "tr",
+  "categories": ["shopping", "lifestyle"],
+  "background_color": "#fcf8f7",
+  "theme_color": "#8f4054",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/assets/flower-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }
