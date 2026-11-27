@@ -26,7 +26,7 @@ export default function AuthPanel({onDone=()=>{}}:{onDone?:()=>void}){
   setGoogleBusy(true);
   setMessage('');
   try{
-   if(/^\/(toptan|wholesale)\/?$/.test(location.pathname))sessionStorage.setItem('gooby-auth-return','/toptan');
+   if(/^\/(toptan|wholesale)\/?$/.test(location.pathname))sessionStorage.setItem('sevgi-auth-return','/toptan');
    const {data,error}=await live.client.auth.signInWithOAuth({
     provider:'google',
     options:{
@@ -78,14 +78,14 @@ export default function AuthPanel({onDone=()=>{}}:{onDone?:()=>void}){
  }
 
  return <section className="form-stack auth-panel" aria-busy={pending}>
-  <h2>{signed?'Profil bilgilerim':mode==='register'?'Hesap oluştur':mode==='forgot'?'Şifremi unuttum':mode==='password'?'Yeni şifre belirle':'Gooby’ye giriş yap'}</h2>
+  <h2>{signed?'Profil bilgilerim':mode==='register'?'Hesap oluştur':mode==='forgot'?'Şifremi unuttum':mode==='password'?'Yeni şifre belirle':'Sevgi Çiçekçilik’ye giriş yap'}</h2>
   <p>{signed?live.user!.email:canUseGoogle?'Google hesabınızla veya e-posta adresinizle giriş yapın, adreslerinize ve siparişlerinize erişin.':'Doğrulanmış e-posta hesabınızla adreslerinize ve siparişlerinize erişin.'}</p>
   {canUseGoogle&&<LegalLinks/>}
   {canUseGoogle&&<div className="google-auth-section">
    <button type="button" className="google-auth-button" onClick={googleSignIn} disabled={pending}>
     <GoogleIcon/><span>{googleBusy?'Google’a yönlendiriliyor…':'Google ile devam et'}</span>
    </button>
-   <p className="google-auth-hint">İlk kez geliyorsanız Google hesabınızla Gooby hesabınız oluşturulur.</p>
+   <p className="google-auth-hint">İlk kez geliyorsanız Google hesabınızla Sevgi Çiçekçilik hesabınız oluşturulur.</p>
    <div className="auth-divider"><span/>veya e-posta ile<span/></div>
   </div>}
   <form className="form-stack" onSubmit={submit}>
