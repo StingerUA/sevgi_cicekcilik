@@ -631,3 +631,12 @@ img,video,iframe{max-width:100%}
 
 .category-card>span .category-icon-fallback.category-icon-visible,
 .subcategory-card-visual .category-icon-fallback.category-icon-visible{display:grid!important}
+
+.occasion-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:26px}
+.occasion-card{min-height:170px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:10px;padding:22px;text-align:left;border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,#fffdfc,#f8eef0);color:var(--green-dark);transition:transform .2s,box-shadow .2s}
+.occasion-card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+.occasion-card svg{color:var(--green)}
+.occasion-card b{font-family:Georgia,serif;font-size:20px;font-weight:600}
+.occasion-card span{font-size:12px;line-height:1.55;color:var(--muted)}
+.legal-links span{font-size:11px;color:var(--muted);cursor:default;text-decoration:none}
+@media(max-width:760px){.occasion-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.occasion-card{min-height:145px;padding:17px}.occasion-card b{font-size:17px}.occasion-card span{font-size:11px}}
