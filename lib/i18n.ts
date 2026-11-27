@@ -40,10 +40,10 @@ const common:Record<string,Record<Locale,string>>={
  'checkout.sellerDemoTitle':{tr:'Demo ödeme',en:'Demo payment',ru:'Демо-платёж'},
  'checkout.sellerDemoNotice':{tr:'Bu, üçüncü taraf satıcı için demo ödemedir. Kart bilgisi istenmez, gerçek para tahsil edilmez ve satıcıya gerçek ödeme yapılmaz.',en:'This is a demo payment for a third-party seller. No card details are requested, no money is collected, and the seller receives no real payout.',ru:'Это демонстрационный платёж стороннему продавцу. Данные карты не запрашиваются, деньги не списываются и продавцу не перечисляются.'},
  'checkout.sellerDeliveryNotice':{tr:'Teslimat, ürünü listeleyen satıcı tarafından ayrıca organize edilir. mağaza teslimat ücreti uygulanmaz.',en:'Delivery is arranged directly by the seller. store delivery fees do not apply.',ru:'Доставку самостоятельно организует продавец. Доставка магазина к этому заказу не применяется.'},
- 'checkout.mixedCartNotice':{tr:'Şimdilik Mağaza ürünlerini ve diğer satıcıların ürünlerini ayrı sipariş etmelisiniz.',en:'For now, Store products and third-party seller products must be ordered separately.',ru:'Пока товары Gooby и сторонних продавцов нужно заказывать отдельно.'},
+ 'checkout.mixedCartNotice':{tr:'Şimdilik Mağaza ürünlerini ve diğer satıcıların ürünlerini ayrı sipariş etmelisiniz.',en:'For now, Store products and third-party seller products must be ordered separately.',ru:'Пока товары магазина и сторонних продавцов нужно заказывать отдельно.'},
  'checkout.mixedTitle':{tr:'Sepetinizi mağazalara göre ayrı tamamlayın',en:'Check out each store separately',ru:'Оформите заказы у продавцов отдельно'},
- 'checkout.mixedHint':{tr:'Gooby ürünleri ve bağımsız satıcı ürünleri ayrı sipariş olarak oluşturulur.',en:'Gooby products and third-party seller products are placed as separate orders.',ru:'Товары магазина и независимых продавцов оформляются отдельными заказами.'},
- 'checkout.goobyProducts':{tr:'Gooby ürünleri',en:'Gooby products',ru:'Товары Gooby'},
+ 'checkout.mixedHint':{tr:'Mağaza ürünleri ve bağımsız satıcı ürünleri ayrı sipariş olarak oluşturulur.',en:'Store products and third-party seller products are placed as separate orders.',ru:'Товары магазина и независимых продавцов оформляются отдельными заказами.'},
+ 'checkout.goobyProducts':{tr:'Mağaza ürünleri',en:'Store products',ru:'Товары Gooby'},
  'checkout.thirdPartyProducts':{tr:'Bağımsız satıcı ürünleri',en:'Third-party seller products',ru:'Товары сторонних продавцов'},
  'checkout.items':{tr:'ürün',en:'items',ru:'тов.'},
  'checkout.sellerCouponNotice':{tr:'Mağaza indirim kuponları diğer satıcıların ürünlerinde geçerli değildir.',en:'Store discount coupons cannot be used on third-party seller products.',ru:'Купоны магазина не действуют на товары сторонних продавцов.'},
@@ -58,7 +58,8 @@ const common:Record<string,Record<Locale,string>>={
  'product.descriptionEnglish':{tr:'Açıklama (İngilizce)',en:'Description (English)',ru:'Описание (английский)'},
  'product.nameRussian':{tr:'Ürün adı (Rusça)',en:'Product name (Russian)',ru:'Название товара (русский)'},
  'product.descriptionRussian':{tr:'Açıklama (Rusça)',en:'Description (Russian)',ru:'Описание (русский)'},
- 'catalog.food':{tr:'Gıda & İçecek',en:'Food & Drinks',ru:'Продукты и напитки'}
+ 'catalog.food':{tr:'Gıda & İçecek',en:'Food & Drinks',ru:'Продукты и напитки'},
+ 'checkout.storeProducts':{tr:'Mağaza ürünleri',en:'Store products',ru:'Товары магазина'}
 };
 export function translate(locale:Locale,key:string){return common[key]?.[locale]??common[key]?.tr??key;}
 export function categoryCopy(locale:Locale,id:string,fallback:{name:string;short:string}):CategoryCopy{return categories[id]?.[locale]??fallback;}
