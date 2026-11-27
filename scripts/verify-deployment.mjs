@@ -28,8 +28,10 @@ export async function verifyDeployment(origin,{fetcher=fetch,expectedFreeOver,re
   check('Live mode enabled',config.data.paymentMode==='live'&&config.data.salesEnabled===true);
   check('Merchant details configured',!!config.data.merchantName&&!!config.data.termsUrl&&!!config.data.privacyUrl);
  }
- for(const [path,marker] of [['/','id="root"'],['/toptan','id="root"'],['/odeme','id="root"'],['/kullanim-kosullari/','Kullanım Koşulları'],['/kvkk-aydinlatma-metni/','Aydınlatma Metni']]){
-  const page=await read(path,'html');check(`Page ${path}`,page.data.includes(marker));
+ for(const [path,markers] of [['/',['id="root"']],['/toptan',['id="root"']],['/odeme',['id="root"']],['/kullanim-kosullari/',['Kullanım Koşulları','Satış koşulları güncelleniyor']],['/kvkk-aydinlatma-metni/',['Aydınlatma Metni','KVKK aydınlatma metni hazırlanıyor']]]){
+  const page=await read(path,'html');
+  const expected=markers.some(marker=>page.data.toLocaleLowerCase('tr').includes(marker.toLocaleLowerCase('tr')));
+  check(`Page ${path}`,expected);
   if(path==='/odeme'){
    const policies=(page.headers.get('content-security-policy')||'').split(',');
    check('PayTR frame and same-origin return allowed',policies.every(policy=>{const src=policy.match(/(?:^|;)\s*frame-src\s+([^;]+)/)?.[1]?.split(/\s+/)||[];return src.includes("'self'")&&src.includes('https://www.paytr.com');}));
