@@ -1,14 +1,14 @@
 import {z} from 'zod';
-import {commands,checkout,wholesaleCheckout,sellerProduct,sellerOrderUpdate,sellerAdminAction,sellerProductReview,type Env,type PaymentRecord} from './contracts';
+import {commands,sellerProduct,sellerOrderUpdate,sellerAdminAction,sellerProductReview,type Env,type PaymentRecord} from './contracts';
 import {rpc,authenticate,json,readJSON,readBytes,configured,requireConfig,HttpError,sameOrigin} from './db';
 import {reconcile,verifyWebhook} from './iyzico';
-import {initializePayment,reconcilePayment,requirePayments,paymentProvider,paymentsReady,validateIdentity,resumePaymentUrl} from './payment-provider';
+import {reconcilePayment,resumePaymentUrl} from './payment-provider';
 import {isPaytr,paytrCallback,paytrReturn} from './paytr';
 import {drainTransactionalMail,drainMarketingMail,mailTestReady,marketingMailEnabled,sendTestEmail,sendDemoEmail} from './mailer';
 const cache=()=> (caches as CacheStorage&{default:Cache}).default;
 async function handle(request:Request,env:Env,ctx:ExecutionContext){
  const url=new URL(request.url),path=url.pathname;
- if(path==='/api/config'&&request.method==='GET')return json({configured:configured(env),supabaseUrl:env.SUPABASE_URL||'',supabaseKey:env.SUPABASE_ANON_KEY||'',paymentMode:env.PAYMENT_MODE||'disabled',paymentProvider:paymentProvider(env),paymentsReady:paymentsReady(env),salesEnabled:env.SALES_ENABLED==='true',termsUrl:env.TERMS_URL||'',privacyUrl:env.PRIVACY_URL||'',merchantName:env.MERCHANT_NAME&&!/gooby/i.test(env.MERCHANT_NAME)?env.MERCHANT_NAME:'Sevgi Çiçekçilik',emailNotificationsEnabled:env.EMAIL_NOTIFICATIONS_ENABLED==='true'&&mailTestReady(env),emailTestReady:mailTestReady(env),marketingEmailEnabled:marketingMailEnabled(env)});
+ if(path==='/api/config'&&request.method==='GET')return json({configured:configured(env),supabaseUrl:env.SUPABASE_URL||'',supabaseKey:env.SUPABASE_ANON_KEY||'',paymentMode:'disabled',paymentProvider:'disabled',paymentsReady:false,salesEnabled:false,termsUrl:env.TERMS_URL||'',privacyUrl:env.PRIVACY_URL||'',merchantName:env.MERCHANT_NAME&&!/gooby/i.test(env.MERCHANT_NAME)?env.MERCHANT_NAME:'Sevgi Çiçekçilik',emailNotificationsEnabled:env.EMAIL_NOTIFICATIONS_ENABLED==='true'&&mailTestReady(env),emailTestReady:mailTestReady(env),marketingEmailEnabled:marketingMailEnabled(env)});
  if(path==='/api/health'&&request.method==='GET'){
   if(!configured(env))return json({status:'setup_required',database:'not_configured'},503);
   try{await rpc(env,'gooby_snapshot',{p_user:null,p_admin:false});return json({status:'ok',database:'connected'});}catch(e){return json({status:'degraded',database:'unavailable',reason:e instanceof HttpError?e.message:'Veri hizmeti yanıt vermedi.'},503);}
@@ -135,29 +135,9 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
   if(body.action==='marketing.consent'){await rpc(env,'gooby_marketing_consent',{p_user:user.id,p_consent:(data as {consent:boolean}).consent});return json({ok:true});}
   await rpc(env,'gooby_command',{p_user:user.id,p_action:body.action,p_data:data});if(/^(product|campaign|delivery)\./.test(body.action))ctx.waitUntil(cache().delete(new Request(url.origin+'/api/catalog')));return json({ok:true});
  }
- if(path==='/api/wholesale/checkout'&&request.method==='POST'){
-  sameOrigin(request,env);const user=await authenticate(request,env);const {key,consent,...data}=wholesaleCheckout.parse(await readJSON(request));
-  const result=await rpc<{created:boolean;order:PaymentRecord['order']}>(env,'gooby_wholesale_reserve',{p_user:user.id,p_key:key,p_data:data});
-  ctx.waitUntil(cache().delete(new Request(url.origin+'/api/catalog')));
-  return json({orderId:result.order.id,paymentStatus:result.order.paymentStatus});
- }
- if(path==='/api/marketplace/demo-checkout'&&request.method==='POST'){
-  sameOrigin(request,env);const user=await authenticate(request,env);
-  const {key,consent,...data}=checkout.parse(await readJSON(request));
-  const result=await rpc<{order:{id:string;paymentStatus:string};demo:boolean;realFunds:boolean}>(
-   env,'gooby_marketplace_demo_checkout',{p_user:user.id,p_key:key,p_data:data}
-  );
-  ctx.waitUntil(cache().delete(new Request(url.origin+'/api/catalog')));
-  return json({orderId:result.order.id,paymentStatus:result.order.paymentStatus,demo:result.demo,realFunds:result.realFunds});
- }
- if(path==='/api/checkout'&&request.method==='POST'){
-  sameOrigin(request,env);const user=await authenticate(request,env);requirePayments(env);const input=checkout.parse(await readJSON(request));
-  // Only the legacy iyzico adapter requires identity. Never store or log it.
-  const {key,identityNumber,consent,...data}=input;validateIdentity(env,identityNumber);
-  const reserved=await rpc<{created:boolean;order:PaymentRecord['order'];checkoutUrl?:string}>(env,'gooby_reserve',{p_user:user.id,p_key:key,p_data:data,p_test:env.PAYMENT_MODE==='sandbox'});
-  if(!reserved.created){if(reserved.order.paymentStatus!=='pending')return json({orderId:reserved.order.id,paymentStatus:reserved.order.paymentStatus});if(reserved.checkoutUrl)return json({orderId:reserved.order.id,url:resumePaymentUrl(reserved.checkoutUrl,reserved.order.id)});throw new HttpError(409,'Ödeme başlatılıyor. Yeni sipariş açmadan siparişlerinizi kontrol edin.');}
-  const paymentUrl=await initializePayment(env,reserved.order,user,identityNumber,request.headers.get('CF-Connecting-IP')||'');return json({orderId:reserved.order.id,url:paymentUrl});
- }
+ if(path==='/api/wholesale/checkout'&&request.method==='POST')throw new HttpError(404,'Bu mağazada toptan sipariş kanalı kapalıdır.');
+ if(path==='/api/marketplace/demo-checkout'&&request.method==='POST')throw new HttpError(404,'Pazar yeri sipariş kanalı kapalıdır.');
+ if(path==='/api/checkout'&&request.method==='POST')throw new HttpError(503,'Online kart ödemesi yeni mağaza PayTR hesabı bağlanana kadar kapalıdır.');
  if(path==='/api/payments/paytr/callback'&&request.method==='POST'){requireConfig(env);return paytrCallback(request,env);}
  if(path==='/api/payments/paytr/return'&&request.method==='GET')return paytrReturn(z.string().uuid().parse(url.searchParams.get('order')));
  if(path==='/api/payments/callback'&&request.method==='POST'){
