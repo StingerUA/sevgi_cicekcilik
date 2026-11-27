@@ -62,7 +62,7 @@ export const initialStore:Store={
  campaigns:[],
  profile:{name:'',email:'',phone:'',preview:false},
  preferences:{email:false,push:false,sms:false,theme:'light',language:'tr'},
- delivery:{fee:4900,freeOver:150000,minimum:0,districts:['Efeler','İncirliova','Germencik','Köşk']},
+ delivery:{fee:4900,freeOver:150000,minimum:0,districts:['Efeler','Umurlu','İncirliova','Germencik','Köşk','Nazilli','Söke','Kuşadası']},
  tickets:[]
 };
 export const money=(value:number)=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:2}).format(value/100);
